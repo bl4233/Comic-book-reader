@@ -363,3 +363,4 @@
   .journey-optional{grid-template-columns:22px 1fr;gap:8px;padding:13px 11px}
   .journey-optional>.journey-status{grid-column:2}
 }
+.journey-status.staged{color:#dfc18e;border-color:#80643d;background:#2b2419}
