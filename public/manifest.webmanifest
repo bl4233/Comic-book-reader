@@ -1,0 +1,24 @@
+{
+  "id": "/",
+  "name": "Doomsday Archive",
+  "short_name": "Doomsday",
+  "description": "Private family comic library",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "fullscreen"
+  ],
+  "orientation": "any",
+  "background_color": "#090908",
+  "theme_color": "#10100f",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
