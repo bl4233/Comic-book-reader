@@ -1,5 +1,14 @@
 # Doomsday Archive
 
+## Current product plan
+
+Repository-aware family-library and roadmap documentation:
+
+- [Implementation roadmap](docs/IMPLEMENTATION_ROADMAP.md)
+- [Data model and API contract](docs/DATA_MODEL_AND_API.md)
+
+The reading roadmap begins with **Doctor Doom: The Book of Doom Omnibus**. Its source is present locally, but its issue/story boundaries remain unverified; the application must keep it as a collected edition or clearly labelled page segments. The nine Secret Wars (2015) issues are currently the only complete issue files in private cloud storage.
+
 A private Marvel reading-order and comic-library frontend built with React + Vite and served by a Cloudflare Worker. Comic CBZ files live in a **private Backblaze B2 bucket**.
 
 ## Architecture
