@@ -24,8 +24,6 @@ export default function AuthGate({ children }) {
     const form = event.currentTarget;
     const formData = new FormData(form);
     const submittedPassword = String(formData.get("password") || "");
-    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(submittedPassword));
-    const fingerprint = Array.from(new Uint8Array(digest).slice(0, 8), (byte) => byte.toString(16).padStart(2, "0")).join("");
     setBusy(true);
     setError("");
     try {
@@ -37,8 +35,7 @@ export default function AuthGate({ children }) {
       });
       const data = await response.json();
       if (!response.ok) {
-        const detail = data.providedLength === undefined ? "" : ` (browser sent ${data.providedLength} characters; fingerprint ${fingerprint})`;
-        throw new Error((data.error || "Could not sign in.") + detail);
+        throw new Error(data.error || "Could not sign in.");
       }
       setStatus("authenticated");
     } catch (cause) {
