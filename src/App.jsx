@@ -26,8 +26,8 @@ const palettes = ['doom','blue','gold','violet','red'];
 function objectKeyForRecord(record) {
  const year=String(record.year||'').replace(/[^0-9]/g,'').slice(0,4);
  const issue=String(record.issue||'').trim();
- if(!/^\\d{4}$/.test(year)||!/^\\d+(?:\\.\\d+)?$/.test(issue)) return '';
- const slug=String(record.series||'').normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+ if(!/^\d{4}$/.test(year)||!/^\d+(?:\.\d+)?$/.test(issue)) return '';
+ const slug=String(record.series||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
  if(!slug) return '';
  const padded=issue.includes('.')?issue:issue.padStart(2,'0');
  return `comics/${slug}/${year}/${padded}.cbz`;
