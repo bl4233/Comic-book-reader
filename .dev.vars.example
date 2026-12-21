@@ -1,6 +1,6 @@
 # Copy this file to .dev.vars for local Wrangler testing.
-B2_ENDPOINT=https://s3.YOUR_REGION.backblazeb2.com
-B2_REGION=YOUR_REGION
+B2_ENDPOINT=https://s3.us-east-005.backblazeb2.com
+B2_REGION=us-east-005
 B2_BUCKET=doomsday-comics
 B2_KEY_ID=YOUR_APPLICATION_KEY_ID
 B2_APPLICATION_KEY=YOUR_APPLICATION_KEY
