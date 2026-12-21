@@ -118,7 +118,7 @@ function encodeKeyPath(key) {
 function objectUrl(env, key, query = "") {
   const endpoint = requireStorage(env);
   const bucket = encodeURIComponent(env.OCI_BUCKET);
-  const url = new URL(`${endpoint.origin}/${bucket}/${encodeKeyPath(key)}`);
+  const objectPath = key ? `/${encodeKeyPath(key)}` : "";\n  const url = new URL(`${endpoint.origin}/${bucket}${objectPath}`);
   if (query) url.search = query;
   return url;
 }
