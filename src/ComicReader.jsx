@@ -46,7 +46,7 @@ export default function ComicReader({ issue, onBack }) {
 
   const key = "dda-reader-" + issue.id;
   const completionKey = "dda-complete-" + issue.id;
-  const objectKey = getObjectKey(issue);
+  const objectKey = issue.storageKey || getObjectKey(issue);
   const [saved, setSaved] = useState(() => {
     try { return Number(localStorage.getItem(key) || 0); } catch { return 0; }
   });
@@ -80,10 +80,17 @@ export default function ComicReader({ issue, onBack }) {
     try { localStorage.setItem("dda-reader-mode", mode); } catch {}
   }, [mode]);
 
+  useEffect(() => {
+    if (mode === "double" && page > 0 && page % 2 === 0) {
+      move(page - 1);
+    }
+  }, [mode, page]);
+
   function move(next) {
     const target = Math.max(0, Math.min(pages.length - 1, Number(next)));
     setPage(target);
     setSaved(target);
+    setPan({ x: 0, y: 0 });
     try { localStorage.setItem(key, String(target)); } catch {}
   }
 
@@ -228,9 +235,11 @@ export default function ComicReader({ issue, onBack }) {
     setFileName(name);
     let savedPage = 0;
     try { savedPage = Number(localStorage.getItem(key) || 0); } catch {}
-    const initialPage = Math.min(Math.max(0, savedPage), next.length - 1);
+    let initialPage = Math.min(Math.max(0, savedPage), next.length - 1);
+    if (mode === "double" && initialPage > 0 && initialPage % 2 === 0) initialPage -= 1;
     setPage(initialPage);
     setSaved(initialPage);
+    setPan({ x: 0, y: 0 });
   }
 
   async function loadFile(file) {
@@ -481,7 +490,10 @@ export default function ComicReader({ issue, onBack }) {
     }
   }
 
-  const expectedFile = issue.series + " #" + issue.issue + ".cbz";
+  const expectedFile = issue.isSegment
+    ? (issue.fileSeriesName || issue.series) + " (" + issue.year + ") Part " + String(issue.partNumber).padStart(2, "0")
+      + " (Pages " + String(issue.pageStart).padStart(4, "0") + "-" + String(issue.pageEnd).padStart(4, "0") + ").cbz"
+    : issue.series + " (" + issue.year + ") #" + issue.issue + ".cbz";
 
   return (
     <div className={"comic-reader-shell" + (immersiveMode ? " immersive" : "")} ref={readerRef}>
@@ -490,7 +502,7 @@ export default function ComicReader({ issue, onBack }) {
           <button className="reader-back" onClick={onBack} title="Back to library"><ArrowLeft size={17}/><span>Library</span></button>
           <div className="reader-book-title">
             <b>{issue.series}</b>
-            <span>#{issue.issue} <i>·</i> {issue.year}</span>
+            <span>{issue.displayLabel || ("#" + issue.issue)} <i>·</i> {issue.year}</span>
           </div>
           {pages.length > 0 && (
             <div className="reader-top-actions">
@@ -580,7 +592,7 @@ export default function ComicReader({ issue, onBack }) {
                   <span>← → TURN PAGE</span><i>·</i><span>SPACE NEXT</span><i>·</i><span>T THUMBNAILS</span><i>·</i><span>F FULLSCREEN</span>
                   {finalPageVisible && (
                     <button className={completed ? "reader-complete is-complete" : "reader-complete"} onClick={completed ? undoIssueCompletion : markIssueComplete}>
-                      {completed ? "COMPLETED" : "MARK ISSUE COMPLETE"}
+                      {completed ? (issue.isSegment ? "PART COMPLETED" : "COMPLETED") : (issue.isSegment ? "MARK PART COMPLETE" : "MARK ISSUE COMPLETE")}
                     </button>
                   )}
                 </div>
@@ -613,8 +625,8 @@ export default function ComicReader({ issue, onBack }) {
         <div className="reader-empty-wrap">
           <div className="reader-title-row">
             <div>
-              <div className="eyebrow">ISSUE {String(issue.issue).padStart(2, "0")} · {issue.year}</div>
-              <h1>{issue.series} <span>#{issue.issue}</span></h1>
+              <div className="eyebrow">{issue.isSegment ? "COLLECTED EDITION SEGMENT" : "ISSUE"} · {issue.year}</div>
+              <h1>{issue.series} <span>{issue.displayLabel || ("#" + issue.issue)}</span></h1>
               <div className={"reader-cloud-status status-" + cloudStatus}>
                 <Cloud size={14}/>
                 {cloudStatus === "checking" ? "Checking Backblaze B2 storage…" : cloudStatus === "available" ? "Cloud copy available" : cloudStatus === "missing" ? "Not uploaded yet" : "Cloud connection issue"}
@@ -641,7 +653,7 @@ export default function ComicReader({ issue, onBack }) {
       )}
 
       {error && pages.length > 0 && <div className="reader-error reader-inline-error" role="alert">{error}</div>}
-      {controlsVisible && pages.length > 0 && <div className="reader-footer-caption">DOOMSDAY ARCHIVE <span>·</span> {issue.series.toUpperCase()} #{issue.issue}</div>}
+      {controlsVisible && pages.length > 0 && <div className="reader-footer-caption">DOOMSDAY ARCHIVE <span>·</span> {issue.series.toUpperCase()} {issue.displayLabel || ("#" + issue.issue)}</div>}
     </div>
   );
 }
