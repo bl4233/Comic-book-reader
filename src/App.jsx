@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import ComicReader from "./ComicReader.jsx";
 import BulkUploader from "./BulkUploader.jsx";
-import { ChevronLeft, ChevronRight, Grid2X2, Library, List, Search, Shield } from "lucide-react";
+import ReadingJourney from "./ReadingJourney.jsx";
+import { BookOpen, ChevronLeft, ChevronRight, Grid2X2, Library, List, Search, Shield } from "lucide-react";
 
 const palettes = ["doom", "blue", "gold", "violet", "red"];
 
@@ -54,6 +55,7 @@ function compareIssues(a, b) {
 }
 
 export default function App() {
+  const [activePage, setActivePage] = useState("library");
   const [query, setQuery] = useState("");
   const [view, setView] = useState("grid");
   const [selectedSeries, setSelectedSeries] = useState("");
@@ -139,8 +141,11 @@ export default function App() {
           <Shield size={23} />
         </button>
         <div className="rail-rule" />
-        <button className="rail-link is-active" title="My library" aria-label="My library">
+        <button className={"rail-link " + (activePage === "library" ? "is-active" : "")} title="My library" aria-label="My library" onClick={() => setActivePage("library")}>
           <Library size={19} />
+        </button>
+        <button className={"rail-link " + (activePage === "journey" ? "is-active" : "")} title="Reading journey" aria-label="Reading journey" onClick={() => { setActivePage("journey"); setSelectedSeries(""); setQuery(""); }}>
+          <BookOpen size={19} />
         </button>
         <div className="rail-spacer" />
         <div className="avatar">D</div>
@@ -160,6 +165,7 @@ export default function App() {
         </header>
 
         <div className="page-wrap inner-page">
+          {activePage === "journey" ? <ReadingJourney /> : <>
           <div className="page-kicker">YOUR COLLECTION / {storedRecords.length} STORED ISSUES</div>
           <div className="inner-heading">
             <div>
@@ -250,6 +256,7 @@ export default function App() {
             <span>DOOMSDAY ARCHIVE</span>
             <span>PRIVATE STORAGE · ONLY UPLOADED ISSUES ARE SHOWN</span>
           </footer>
+          </>}
         </div>
       </main>
     </div>
