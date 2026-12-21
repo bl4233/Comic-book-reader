@@ -31,7 +31,7 @@ npm install
 npx wrangler login
 ```
 
-Set the following Worker variables and secrets in **Cloudflare Dashboard → Workers & Pages → doomsday-archive → Settings → Variables and Secrets**.
+The non-secret B2 settings are defined in `wrangler.jsonc` as the deployment source of truth. `keep_vars: true` also preserves any additional dashboard-managed variables. Set only the four secrets below in the Worker (**Cloudflare Dashboard → Workers & Pages → doomsday-archive → Settings → Variables and Secrets**, or via `wrangler secret put`).
 
 | Name | Type | Value |
 | --- | --- | --- |
