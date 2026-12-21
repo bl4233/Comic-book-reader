@@ -1,3 +1,8 @@
 # Copy this file to .dev.vars for local Wrangler testing.
+B2_ENDPOINT=https://s3.YOUR_REGION.backblazeb2.com
+B2_REGION=YOUR_REGION
+B2_BUCKET=doomsday-comics
+B2_KEY_ID=YOUR_APPLICATION_KEY_ID
+B2_APPLICATION_KEY=YOUR_APPLICATION_KEY
 ARCHIVE_PASSWORD=replace-with-a-long-private-password
 SESSION_SECRET=replace-with-a-random-64-character-secret
