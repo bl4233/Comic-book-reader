@@ -169,7 +169,7 @@ export default function ComicReader({ issue, onBack }) {
         body: JSON.stringify({ key: objectKey, uploadId, parts }),
       });
       const finishData = await finish.json();
-      if (!finish.ok) throw new Error(finishData.error || "Oracle could not finish the upload.");
+      if (!finish.ok) throw new Error(finishData.error || "R2 could not finish the upload.");
       uploadId = "";
       setCloudStatus("available");
     } catch (cause) {
@@ -192,16 +192,16 @@ export default function ComicReader({ issue, onBack }) {
     <div className="page-wrap inner-page comic-reader-page">
       <div className="reader-header">
         <button className="text-link" onClick={onBack}><ArrowLeft size={16}/> Back to library</button>
-        <div className="page-kicker">PRIVATE CLOUD READER / ORACLE OBJECT STORAGE</div>
+        <div className="page-kicker">PRIVATE CLOUD READER / CLOUDFLARE R2</div>
       </div>
       <div className="reader-title-row">
         <div>
           <div className="eyebrow">ISSUE {String(issue.issue).padStart(2, "0")} · {issue.year}</div>
           <h1>{issue.series} <span>#{issue.issue}</span></h1>
-          <p>Cloud copy: <code>{objectKey}</code>. Local files can be opened without uploading, or sent to your private Oracle bucket.</p>
+          <p>Cloud copy: <code>{objectKey}</code>. Local files can be opened without uploading, or sent to your private R2 bucket.</p>
           <div className={`reader-cloud-status status-${cloudStatus}`}>
             <Cloud size={14}/>
-            {cloudStatus === "checking" ? "Checking Oracle storage…" : cloudStatus === "available" ? "Cloud copy available" : cloudStatus === "missing" ? "Not uploaded yet" : "Cloud connection issue"}
+            {cloudStatus === "checking" ? "Checking R2 storage…" : cloudStatus === "available" ? "Cloud copy available" : cloudStatus === "missing" ? "Not uploaded yet" : "Cloud connection issue"}
           </div>
         </div>
         <div className="reader-file-actions">
@@ -210,7 +210,7 @@ export default function ComicReader({ issue, onBack }) {
             <input type="file" accept=".cbz,.zip,application/zip" disabled={loading || uploading} onChange={(event) => loadFile(event.target.files?.[0])}/>
           </label>
           <button className="reader-upload-button" onClick={uploadToCloud} disabled={!selectedFile || uploading}>
-            <UploadCloud size={15}/>{uploading ? "Uploading…" : "Upload to Oracle"}
+            <UploadCloud size={15}/>{uploading ? "Uploading…" : "Upload to R2"}
           </button>
         </div>
       </div>
@@ -219,7 +219,7 @@ export default function ComicReader({ issue, onBack }) {
         <div className="reader-empty">
           <Bookmark size={24}/>
           <h2>{loading ? "Loading comic pages…" : cloudStatus === "checking" ? "Checking your library…" : "Your comic, privately stored."}</h2>
-          <p>{cloudStatus === "missing" ? <>No cloud copy exists yet. Open <b>{expectedFile}</b> from your local library, then select <b>Upload to Oracle</b> to store it under <code>{objectKey}</code>.</> : "Cloud copies are loaded through the authenticated archive Worker. They are not made public."}</p>
+          <p>{cloudStatus === "missing" ? <>No cloud copy exists yet. Open <b>{expectedFile}</b> from your local library, then select <b>Upload to R2</b> to store it under <code>{objectKey}</code>.</> : "Cloud copies are loaded through the authenticated archive Worker. They are not made public."}</p>
           <small>Saved reading position: page {saved + 1}</small>
         </div>
       ) : (
