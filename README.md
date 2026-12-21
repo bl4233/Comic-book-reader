@@ -15,7 +15,7 @@ The browser never receives B2 credentials. The bucket must remain private; all c
 
 1. Sign in to the Backblaze web console and enable **B2 Cloud Storage**.
 2. Create a private bucket named **doomsday-comics**. Keep its bucket type private.
-3. Open the bucket details and copy its S3 endpoint. It has the form `https://s3.REGION.backblazeb2.com`. Record the exact region code shown for your account (for example, `us-west-004`). B2 accounts are tied to a single region.
+3. Open the bucket details and copy its S3 endpoint. It has the form `https://s3.us-east-005.backblazeb2.com`. Record the exact region code shown for your account (your bucket's region is `us-east-005`). B2 accounts are tied to a single region.
 4. Open **Application Keys** and create a new standard application key.
 5. Restrict the key to the **doomsday-comics** bucket and the `comics/` file-name prefix. Choose **Read and Write** access. Do not use the master application key.
 6. Copy both the generated **keyID** and **applicationKey** immediately. Backblaze only displays the applicationKey once.
@@ -35,7 +35,7 @@ Set the following Worker variables and secrets in **Cloudflare Dashboard → Wor
 
 | Name | Type | Value |
 | --- | --- | --- |
-| `B2_ENDPOINT` | Variable | The bucket's S3 endpoint, e.g. `https://s3.us-west-004.backblazeb2.com` |
+| `B2_ENDPOINT` | Variable | The bucket's S3 endpoint, e.g. `https://s3.us-east-005.backblazeb2.com` |
 | `B2_REGION` | Variable | The exact region code shown in the B2 bucket details |
 | `B2_BUCKET` | Variable | `doomsday-comics` |
 | `B2_KEY_ID` | Secret | The generated application key ID |
