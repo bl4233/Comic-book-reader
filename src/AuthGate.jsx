@@ -3,7 +3,6 @@ import { LockKeyhole, LogOut, ShieldCheck } from "lucide-react";
 
 export default function AuthGate({ children }) {
   const [status, setStatus] = useState("checking");
-  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -23,8 +22,8 @@ export default function AuthGate({ children }) {
   async function signIn(event) {
     event.preventDefault();
     const form = event.currentTarget;
-    const passwordField = form.elements.namedItem("password");
-    const submittedPassword = typeof passwordField?.value === "string" ? passwordField.value : password;
+    const formData = new FormData(form);
+    const submittedPassword = String(formData.get("password") || "");
     setBusy(true);
     setError("");
     try {
@@ -35,8 +34,10 @@ export default function AuthGate({ children }) {
         body: JSON.stringify({ password: submittedPassword }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Could not sign in.");
-      setPassword("");
+      if (!response.ok) {
+        const detail = data.providedLength === undefined ? "" : ` (browser sent ${data.providedLength} characters)`;
+        throw new Error((data.error || "Could not sign in.") + detail);
+      }
       setStatus("authenticated");
     } catch (cause) {
       setError(cause.message || "Could not reach the archive.");
@@ -67,7 +68,7 @@ export default function AuthGate({ children }) {
           <h1>DOOMSDAY<br/><em>ARCHIVE.</em></h1>
           <p className="auth-copy">A private Marvel reading archive. Sign in to access your library and stored issues.</p>
           <label className="auth-label" htmlFor="archive-password">ARCHIVE PASSWORD</label>
-          <input id="archive-password" name="password" type="password" autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={password} onChange={(event) => setPassword(event.target.value)} required />
+          <input id="archive-password" name="password" type="password" autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} required />
           {error && <p className="auth-error" role="alert">{error}</p>}
           <button className="auth-submit" type="submit" disabled={busy}>{busy ? "UNLOCKING…" : "UNLOCK ARCHIVE"}</button>
           <small><ShieldCheck size={13}/> Files remain in a private Backblaze B2 bucket.</small>
