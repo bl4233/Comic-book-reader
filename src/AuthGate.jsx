@@ -22,6 +22,9 @@ export default function AuthGate({ children }) {
 
   async function signIn(event) {
     event.preventDefault();
+    const form = event.currentTarget;
+    const passwordField = form.elements.namedItem("password");
+    const submittedPassword = typeof passwordField?.value === "string" ? passwordField.value : password;
     setBusy(true);
     setError("");
     try {
@@ -29,7 +32,7 @@ export default function AuthGate({ children }) {
         method: "POST",
         credentials: "same-origin",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ password }),
+        body: JSON.stringify({ password: submittedPassword }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not sign in.");
@@ -64,7 +67,7 @@ export default function AuthGate({ children }) {
           <h1>DOOMSDAY<br/><em>ARCHIVE.</em></h1>
           <p className="auth-copy">A private Marvel reading archive. Sign in to access your library and stored issues.</p>
           <label className="auth-label" htmlFor="archive-password">ARCHIVE PASSWORD</label>
-          <input id="archive-password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+          <input id="archive-password" name="password" type="password" autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={password} onChange={(event) => setPassword(event.target.value)} required />
           {error && <p className="auth-error" role="alert">{error}</p>}
           <button className="auth-submit" type="submit" disabled={busy}>{busy ? "UNLOCKING…" : "UNLOCK ARCHIVE"}</button>
           <small><ShieldCheck size={13}/> Files remain in a private Backblaze B2 bucket.</small>
