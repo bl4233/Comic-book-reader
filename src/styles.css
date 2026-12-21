@@ -364,3 +364,5 @@
   .journey-optional>.journey-status{grid-column:2}
 }
 .journey-status.staged{color:#dfc18e;border-color:#80643d;background:#2b2419}
+/* Keyboard focus indicator for the page canvas. */
+.reader-page-viewport:focus-visible{outline:1px solid #7d5745;outline-offset:-2px}
