@@ -1,6 +1,9 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import JSZip from "jszip";
-import { ArrowLeft, ChevronLeft, ChevronRight, Maximize2, ZoomIn, ZoomOut, Bookmark, Cloud, UploadCloud } from "lucide-react";
+import {
+  ArrowLeft, Bookmark, BookOpen, Cloud, ChevronLeft, ChevronRight,
+  Grid3X3, Maximize2, Minimize2, Rows3, UploadCloud, X, ZoomIn, ZoomOut
+} from "lucide-react";
 
 const UPLOAD_CHUNK_SIZE = 10 * 1024 * 1024;
 
@@ -13,19 +16,29 @@ function getObjectKey(issue) {
   const year = String(issue.year || "0000").replace(/[^0-9]/g, "").slice(0, 4);
   const number = String(issue.issue || "0").replace(/[^0-9.]/g, "");
   const padded = number.includes(".") ? number : number.padStart(2, "0");
-  return `comics/${slugify(issue.series)}/${year}/${padded}.cbz`;
+  return "comics/" + slugify(issue.series) + "/" + year + "/" + padded + ".cbz";
 }
 
 export default function ComicReader({ issue, onBack }) {
   const [pages, setPages] = useState([]);
   const [page, setPage] = useState(0);
   const [zoom, setZoom] = useState("fit");
+  const [mode, setMode] = useState(() => {
+    try { return localStorage.getItem("dda-reader-mode") || "paged"; } catch { return "paged"; }
+  });
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const [thumbnailsOpen, setThumbnailsOpen] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [fileName, setFileName] = useState("");
   const [selectedFile, setSelectedFile] = useState(null);
   const [cloudStatus, setCloudStatus] = useState("checking");
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const readerRef = useRef(null);
+  const scrollRef = useRef(null);
+  const pointerStart = useRef(null);
+
   const key = "dda-reader-" + issue.id;
   const objectKey = getObjectKey(issue);
   const [saved, setSaved] = useState(() => {
@@ -35,22 +48,71 @@ export default function ComicReader({ issue, onBack }) {
   useEffect(() => () => pages.forEach((item) => URL.revokeObjectURL(item.url)), [pages]);
 
   useEffect(() => {
+    const onFullscreenChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+    return () => document.removeEventListener("fullscreenchange", onFullscreenChange);
+  }, []);
+
+  useEffect(() => {
+    try { localStorage.setItem("dda-reader-mode", mode); } catch {}
+  }, [mode]);
+
+  function move(next) {
+    const target = Math.max(0, Math.min(pages.length - 1, Number(next)));
+    setPage(target);
+    setSaved(target);
+    try { localStorage.setItem(key, String(target)); } catch {}
+  }
+
+  function goToPage(next) {
+    const target = Math.max(0, Math.min(pages.length - 1, Number(next)));
+    move(target);
+    if (mode === "vertical") {
+      requestAnimationFrame(() => {
+        const node = scrollRef.current?.querySelector('[data-page-index="' + target + '"]');
+        node?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    }
+    setThumbnailsOpen(false);
+  }
+
+  useEffect(() => {
     if (!pages.length) return;
     const onKey = (event) => {
       if (event.altKey || event.ctrlKey || event.metaKey) return;
-      if (event.key === "ArrowRight" || event.key === "PageDown") {
-        event.preventDefault(); move(page + 1);
-      } else if (event.key === "ArrowLeft" || event.key === "PageUp") {
-        event.preventDefault(); move(page - 1);
+      const target = event.target;
+      if (target instanceof HTMLElement && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
+      if (event.key === "ArrowRight" || event.key === "PageDown" || event.key === " ") {
+        event.preventDefault();
+        goToPage(page + 1);
+      } else if (event.key === "ArrowLeft" || event.key === "PageUp" || event.key === "Backspace") {
+        event.preventDefault();
+        goToPage(page - 1);
       } else if (event.key === "Home") {
-        event.preventDefault(); move(0);
+        event.preventDefault(); goToPage(0);
       } else if (event.key === "End") {
-        event.preventDefault(); move(pages.length - 1);
+        event.preventDefault(); goToPage(pages.length - 1);
+      } else if (event.key.toLowerCase() === "t") {
+        setThumbnailsOpen((value) => !value);
+      } else if (event.key.toLowerCase() === "m") {
+        setMode((value) => value === "paged" ? "vertical" : "paged");
+      } else if (event.key.toLowerCase() === "h") {
+        setControlsVisible((value) => !value);
+      } else if (event.key.toLowerCase() === "f") {
+        toggleFullscreen();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [pages.length, page]);
+  }, [pages.length, page, mode]);
+
+  useEffect(() => {
+    if (mode !== "vertical" || !pages.length) return;
+    requestAnimationFrame(() => {
+      const node = scrollRef.current?.querySelector('[data-page-index="' + page + '"]');
+      node?.scrollIntoView({ behavior: "auto", block: "start" });
+    });
+  }, [mode, pages.length]);
 
   useEffect(() => {
     let active = true;
@@ -59,7 +121,7 @@ export default function ComicReader({ issue, onBack }) {
       setPages([]); setPage(0); setSelectedFile(null);
       try {
         const encodedKey = objectKey.split("/").map(encodeURIComponent).join("/");
-        const response = await fetch(`/api/comics/${encodedKey}`, {
+        const response = await fetch("/api/comics/" + encodedKey, {
           credentials: "same-origin", cache: "no-store",
         });
         if (response.status === 404) {
@@ -68,7 +130,7 @@ export default function ComicReader({ issue, onBack }) {
         }
         if (!response.ok) {
           const data = await response.json().catch(() => ({}));
-          throw new Error(data.error || `Could not load cloud comic (${response.status}).`);
+          throw new Error(data.error || "Could not load cloud comic (" + response.status + ").");
         }
         const blob = await response.blob();
         if (!active) return;
@@ -107,8 +169,11 @@ export default function ComicReader({ issue, onBack }) {
     }
     setPages(next);
     setFileName(name);
-    const savedPage = Number(localStorage.getItem(key) || 0);
-    setPage(Math.min(Math.max(0, savedPage), next.length - 1));
+    let savedPage = 0;
+    try { savedPage = Number(localStorage.getItem(key) || 0); } catch {}
+    const initialPage = Math.min(Math.max(0, savedPage), next.length - 1);
+    setPage(initialPage);
+    setSaved(initialPage);
   }
 
   async function loadFile(file) {
@@ -124,11 +189,57 @@ export default function ComicReader({ issue, onBack }) {
     }
   }
 
-  function move(next) {
-    const target = Math.max(0, Math.min(pages.length - 1, next));
-    setPage(target);
-    try { localStorage.setItem(key, String(target)); } catch {}
-    setSaved(target);
+  function handleScroll() {
+    const container = scrollRef.current;
+    if (!container || mode !== "vertical") return;
+    const center = container.getBoundingClientRect().top + container.clientHeight / 2;
+    const nodes = container.querySelectorAll("[data-page-index]");
+    let closest = page;
+    let distance = Infinity;
+    nodes.forEach((node) => {
+      const rect = node.getBoundingClientRect();
+      const candidate = Math.abs(rect.top + rect.height / 2 - center);
+      if (candidate < distance) {
+        distance = candidate;
+        closest = Number(node.dataset.pageIndex);
+      }
+    });
+    if (closest !== page) move(closest);
+  }
+
+  function handlePointerDown(event) {
+    if (mode !== "paged" || event.button > 0 || event.target.closest(".reader-edge")) return;
+    pointerStart.current = { x: event.clientX, y: event.clientY };
+  }
+
+  function handlePointerUp(event) {
+    if (mode !== "paged" || !pointerStart.current) return;
+    const start = pointerStart.current;
+    pointerStart.current = null;
+    const deltaX = event.clientX - start.x;
+    const deltaY = event.clientY - start.y;
+    if (Math.abs(deltaX) > 55 && Math.abs(deltaX) > Math.abs(deltaY) * 1.2) {
+      goToPage(page + (deltaX < 0 ? 1 : -1));
+      return;
+    }
+    if (Math.abs(deltaX) > 12 || Math.abs(deltaY) > 12) return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const position = (event.clientX - bounds.left) / bounds.width;
+    if (position < 0.24) goToPage(page - 1);
+    else if (position > 0.76) goToPage(page + 1);
+    else setControlsVisible((value) => !value);
+  }
+
+  async function toggleFullscreen() {
+    try {
+      if (!document.fullscreenElement) {
+        await readerRef.current?.requestFullscreen?.();
+      } else {
+        await document.exitFullscreen?.();
+      }
+    } catch (cause) {
+      setError("Fullscreen is unavailable in this browser.");
+    }
   }
 
   async function uploadToCloud() {
@@ -159,7 +270,7 @@ export default function ComicReader({ issue, onBack }) {
           headers: { "content-type": "application/octet-stream" }, body: chunk,
         });
         const partData = await partResponse.json();
-        if (!partResponse.ok) throw new Error(partData.error || `Upload failed at part ${partNumber}.`);
+        if (!partResponse.ok) throw new Error(partData.error || "Upload failed at part " + partNumber + ".");
         parts.push(partData);
       }
 
@@ -186,66 +297,147 @@ export default function ComicReader({ issue, onBack }) {
     }
   }
 
-  const expectedFile = `${issue.series} #${issue.issue}.cbz`;
+  const expectedFile = issue.series + " #" + issue.issue + ".cbz";
 
   return (
-    <div className="page-wrap inner-page comic-reader-page">
-      <div className="reader-header">
-        <button className="text-link" onClick={onBack}><ArrowLeft size={16}/> Back to library</button>
-        <div className="page-kicker">PRIVATE CLOUD READER / BACKBLAZE B2</div>
-      </div>
-      <div className="reader-title-row">
-        <div>
-          <div className="eyebrow">ISSUE {String(issue.issue).padStart(2, "0")} · {issue.year}</div>
-          <h1>{issue.series} <span>#{issue.issue}</span></h1>
-          <p>Cloud copy: <code>{objectKey}</code>. Local files can be opened without uploading, or sent to your private Backblaze B2 bucket.</p>
-          <div className={`reader-cloud-status status-${cloudStatus}`}>
-            <Cloud size={14}/>
-            {cloudStatus === "checking" ? "Checking Backblaze B2 storage…" : cloudStatus === "available" ? "Cloud copy available" : cloudStatus === "missing" ? "Not uploaded yet" : "Cloud connection issue"}
+    <div className="comic-reader-shell" ref={readerRef}>
+      <div className="reader-chrome">
+        <div className="reader-topbar">
+          <button className="reader-back" onClick={onBack} title="Back to library"><ArrowLeft size={17}/><span>Library</span></button>
+          <div className="reader-book-title">
+            <b>{issue.series}</b>
+            <span>#{issue.issue} <i>·</i> {issue.year}</span>
           </div>
-        </div>
-        <div className="reader-file-actions">
-          <label className="reader-file-button">
-            {loading ? "Opening…" : "Open local CBZ"}
-            <input type="file" accept=".cbz,.zip,application/zip" disabled={loading || uploading} onChange={(event) => loadFile(event.target.files?.[0])}/>
-          </label>
-          <button className="reader-upload-button" onClick={uploadToCloud} disabled={!selectedFile || uploading}>
-            <UploadCloud size={15}/>{uploading ? "Uploading…" : "Upload to Backblaze B2"}
-          </button>
+          {pages.length > 0 && (
+            <div className="reader-top-actions">
+              <div className="reader-mode-switch" aria-label="Reading mode">
+                <button className={mode === "paged" ? "active" : ""} onClick={() => setMode("paged")} title="Paged reader"><BookOpen size={15}/><span>Page</span></button>
+                <button className={mode === "vertical" ? "active" : ""} onClick={() => setMode("vertical")} title="Continuous scroll"><Rows3 size={15}/><span>Scroll</span></button>
+              </div>
+              <button className={thumbnailsOpen ? "reader-icon-button active" : "reader-icon-button"} onClick={() => setThumbnailsOpen((value) => !value)} title="Page thumbnails (T)"><Grid3X3 size={17}/></button>
+              <button className="reader-icon-button" onClick={toggleFullscreen} title="Fullscreen (F)">{isFullscreen ? <Minimize2 size={17}/> : <Maximize2 size={17}/>}</button>
+            </div>
+          )}
         </div>
       </div>
-      {error && <div className="reader-error" role="alert">{error}</div>}
-      {!pages.length ? (
-        <div className="reader-empty">
-          <Bookmark size={24}/>
-          <h2>{loading ? "Loading comic pages…" : cloudStatus === "checking" ? "Checking your library…" : "Your comic, privately stored."}</h2>
-          <p>{cloudStatus === "missing" ? <>No cloud copy exists yet. Open <b>{expectedFile}</b> from your local library, then select <b>Upload to Backblaze B2</b> to store it under <code>{objectKey}</code>.</> : "Cloud copies are loaded through the authenticated archive Worker. They are not made public."}</p>
-          <small>Saved reading position: page {saved + 1}</small>
+
+      {pages.length > 0 ? (
+        <div className={"reader-stage " + (controlsVisible ? "controls-visible" : "controls-hidden")}>
+          <div className="reader-stage-meta">
+            <span>{fileName}</span>
+            <span>{cloudStatus === "available" ? <><Cloud size={12}/> Private cloud copy</> : "Local file"}</span>
+          </div>
+
+          {mode === "paged" ? (
+            <div
+              className="reader-page-viewport"
+              onPointerDown={handlePointerDown}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={() => { pointerStart.current = null; }}
+            >
+              <button className="reader-edge reader-edge-left" onClick={() => goToPage(page - 1)} aria-label="Previous page" disabled={page === 0}><ChevronLeft size={26}/></button>
+              <div className="reader-page-mat">
+                <img
+                  key={pages[page].url}
+                  className={"comic-page " + (zoom === "fit" ? "fit-width" : zoom === "small" ? "small-page" : "actual-page")}
+                  src={pages[page].url}
+                  alt={"Page " + (page + 1) + " of " + pages.length}
+                  draggable="false"
+                />
+              </div>
+              <button className="reader-edge reader-edge-right" onClick={() => goToPage(page + 1)} aria-label="Next page" disabled={page === pages.length - 1}><ChevronRight size={26}/></button>
+            </div>
+          ) : (
+            <div className={"reader-vertical-viewport zoom-" + zoom} ref={scrollRef} onScroll={handleScroll}>
+              {pages.map((item, index) => (
+                <div className={index === page ? "reader-vertical-page current" : "reader-vertical-page"} data-page-index={index} key={item.url}>
+                  <img src={item.url} alt={"Page " + (index + 1)} loading={Math.abs(index - page) > 3 ? "lazy" : "eager"} />
+                  <span>{String(index + 1).padStart(2, "0")}</span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {controlsVisible && (
+            <>
+              <div className="reader-floating-tools">
+                <div className="reader-zoom-tools">
+                  <button onClick={() => setZoom("small")} title="Smaller page"><ZoomOut size={16}/></button>
+                  <button onClick={() => setZoom("fit")} title="Fit width"><Maximize2 size={15}/></button>
+                  <button onClick={() => setZoom("actual")} title="Original size"><ZoomIn size={16}/></button>
+                </div>
+              </div>
+              <div className="reader-bottom-panel">
+                <div className="reader-page-navigation">
+                  <button onClick={() => goToPage(0)} disabled={page === 0} title="First page"><ChevronLeft size={16}/><ChevronLeft size={16}/></button>
+                  <button onClick={() => goToPage(page - 1)} disabled={page === 0} title="Previous page"><ChevronLeft size={19}/></button>
+                  <div className="reader-scrubber">
+                    <div className="reader-progress-label"><b>{page + 1}</b><span>/ {pages.length} pages</span><strong>{progress}%</strong></div>
+                    <input aria-label="Jump to page" type="range" min="0" max={Math.max(0, pages.length - 1)} value={page} onChange={(event) => goToPage(Number(event.target.value))}/>
+                  </div>
+                  <button onClick={() => goToPage(page + 1)} disabled={page === pages.length - 1} title="Next page"><ChevronRight size={19}/></button>
+                  <button onClick={() => goToPage(pages.length - 1)} disabled={page === pages.length - 1} title="Last page"><ChevronRight size={16}/><ChevronRight size={16}/></button>
+                  <button className="reader-page-number" onClick={() => setThumbnailsOpen(true)} title="Open page navigator">{String(page + 1).padStart(2, "0")}</button>
+                </div>
+                <div className="reader-bottom-hint"><span>← → TURN PAGE</span><i>·</i><span>SPACE NEXT</span><i>·</i><span>T THUMBNAILS</span><i>·</i><span>F FULLSCREEN</span></div>
+              </div>
+            </>
+          )}
+
+          {!controlsVisible && (
+            <button className="reader-reveal-controls" onClick={() => setControlsVisible(true)} aria-label="Show reader controls">SHOW CONTROLS</button>
+          )}
+
+          {thumbnailsOpen && (
+            <div className="reader-thumbnails-panel">
+              <div className="reader-thumbnails-header">
+                <div><b>PAGE NAVIGATOR</b><span>{pages.length} pages · select a page to jump</span></div>
+                <button onClick={() => setThumbnailsOpen(false)} aria-label="Close thumbnails"><X size={18}/></button>
+              </div>
+              <div className="reader-thumbnails-grid">
+                {pages.map((item, index) => (
+                  <button className={index === page ? "selected" : ""} key={item.url} onClick={() => goToPage(index)}>
+                    <img src={item.url} loading="lazy" alt=""/>
+                    <span>{String(index + 1).padStart(2, "0")}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       ) : (
-        <>
-          <div className="reader-toolbar">
-            <span>{fileName}</span>
+        <div className="reader-empty-wrap">
+          <div className="reader-title-row">
             <div>
-              <button onClick={() => setZoom("fit")} title="Fit to width" aria-label="Fit to width"><Maximize2 size={16}/></button>
-              <button onClick={() => setZoom("actual")} title="Actual size" aria-label="Actual size"><ZoomIn size={16}/></button>
-              <button onClick={() => setZoom("small")} title="Smaller" aria-label="Smaller"><ZoomOut size={16}/></button>
+              <div className="eyebrow">ISSUE {String(issue.issue).padStart(2, "0")} · {issue.year}</div>
+              <h1>{issue.series} <span>#{issue.issue}</span></h1>
+              <div className={"reader-cloud-status status-" + cloudStatus}>
+                <Cloud size={14}/>
+                {cloudStatus === "checking" ? "Checking Backblaze B2 storage…" : cloudStatus === "available" ? "Cloud copy available" : cloudStatus === "missing" ? "Not uploaded yet" : "Cloud connection issue"}
+              </div>
+            </div>
+            <div className="reader-file-actions">
+              <label className="reader-file-button">
+                {loading ? "Opening…" : "Open local CBZ"}
+                <input type="file" accept=".cbz,.zip,application/zip" disabled={loading || uploading} onChange={(event) => loadFile(event.target.files?.[0])}/>
+              </label>
+              <button className="reader-upload-button" onClick={uploadToCloud} disabled={!selectedFile || uploading}>
+                <UploadCloud size={15}/>{uploading ? "Uploading…" : "Upload to Backblaze B2"}
+              </button>
             </div>
           </div>
-          <div className="reader-canvas">
-            <img className={`comic-page ${zoom === "fit" ? "fit-width" : zoom === "small" ? "small-page" : "actual-page"}`} src={pages[page].url} alt={`Page ${page + 1} of ${pages.length}`}/>
+          {error && <div className="reader-error" role="alert">{error}</div>}
+          <div className="reader-empty">
+            <Bookmark size={24}/>
+            <h2>{loading ? "Loading comic pages…" : cloudStatus === "checking" ? "Checking your library…" : "Your comic, privately stored."}</h2>
+            <p>{cloudStatus === "missing" ? <>No cloud copy exists yet. Open <b>{expectedFile}</b> from your local library, then select <b>Upload to Backblaze B2</b> to store it under <code>{objectKey}</code>.</> : "Cloud copies are loaded through the authenticated archive Worker. They are not made public."}</p>
+            <small>Saved reading position: page {saved + 1}</small>
           </div>
-          <div className="reader-controls">
-            <button disabled={page === 0} onClick={() => move(page - 1)}><ChevronLeft size={17}/> Previous</button>
-            <div className="reader-progress">
-              <b>{page + 1} / {pages.length}</b>
-              <div><span style={{ width: progress + "%" }}/></div>
-              <small>{progress}% · position saved on this device · ← → to turn pages</small>
-            </div>
-            <button disabled={page === pages.length - 1} onClick={() => move(page + 1)}>Next <ChevronRight size={17}/></button>
-          </div>
-        </>
+        </div>
       )}
+
+      {error && pages.length > 0 && <div className="reader-error reader-inline-error" role="alert">{error}</div>}
+      {controlsVisible && pages.length > 0 && <div className="reader-footer-caption">DOOMSDAY ARCHIVE <span>·</span> {issue.series.toUpperCase()} #{issue.issue}</div>}
     </div>
   );
 }
