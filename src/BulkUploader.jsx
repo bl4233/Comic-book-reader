@@ -4,16 +4,50 @@ import { CloudUpload, FileArchive, CheckCircle2, AlertCircle, LoaderCircle } fro
 const CHUNK_SIZE = 10 * 1024 * 1024;
 
 function describeFile(file) {
-  const match = file.name.match(/^(.*?)\s*\((\d{4})\)\s*#(\d+(?:\.\d+)?)\.cbz$/i);
-  if (!match) return { key: "", error: "Use: Series Name (Year) #Issue.cbz" };
+  const issueMatch = file.name.match(/^(.*?)\s*\((\d{4})\)\s*#(\d+(?:\.\d+)?)\.cbz$/i);
+  const partMatch = file.name.match(/^(.*?)\s*\((\d{4})\)\s*Part\s*(\d+)\s*\(Pages\s*(\d+)-(\d+)\)\.cbz$/i);
+  const match = issueMatch || partMatch;
+  if (!match) {
+    return {
+      key: "",
+      error: "Use: Series (Year) #Issue.cbz or Series (Year) Part 01 (Pages 0001-0040).cbz",
+    };
+  }
   const series = match[1].trim();
   const year = match[2];
-  const issue = match[3];
   const slug = series.normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
     .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   if (!slug) return { key: "", error: "Could not identify the series name." };
-  const issuePart = issue.includes(".") ? issue : issue.padStart(2, "0");
-  return { key: `comics/${slug}/${year}/${issuePart}.cbz`, error: "" };
+
+  if (issueMatch) {
+    const issue = issueMatch[3];
+    const issuePart = issue.includes(".") ? issue : issue.padStart(2, "0");
+    return {
+      key: `comics/${slug}/${year}/${issuePart}.cbz`,
+      kind: "Comic issue",
+      error: "",
+    };
+  }
+
+  const partNumber = Number(partMatch[3]);
+  const pageStart = Number(partMatch[4]);
+  const pageEnd = Number(partMatch[5]);
+  if (!Number.isSafeInteger(partNumber) || partNumber < 1
+    || !Number.isSafeInteger(pageStart) || !Number.isSafeInteger(pageEnd)
+    || pageStart < 1 || pageEnd < pageStart) {
+    return { key: "", error: "Invalid part number or source-page range." };
+  }
+  const part = String(partNumber).padStart(2, "0");
+  const first = String(pageStart).padStart(4, "0");
+  const last = String(pageEnd).padStart(4, "0");
+  return {
+    key: `comics/${slug}/${year}/part-${part}-pages-${first}-${last}.cbz`,
+    kind: "Collected-edition page segment",
+    pageStart,
+    pageEnd,
+    partNumber,
+    error: "",
+  };
 }
 
 function formatSize(bytes) {
@@ -32,8 +66,7 @@ export default function BulkUploader({ onComplete }) {
       return {
         id: `${file.name}:${file.size}:${file.lastModified}:${index}`,
         file,
-        key: details.key,
-        error: details.error,
+        ...details,
         status: details.error ? "invalid" : "ready",
         progress: "",
       };
@@ -139,8 +172,8 @@ export default function BulkUploader({ onComplete }) {
       <div className="bulk-uploader-heading">
         <div>
           <div className="eyebrow"><CloudUpload size={13}/> PRIVATE STORAGE</div>
-          <h2>Upload CBZ issues<span>.</span></h2>
-          <p>Select multiple issue files. Filenames are used to identify their series, year and issue number.</p>
+          <h2>Upload comics and parts<span>.</span></h2>
+          <p>Select multiple CBZ issues or collected-edition page segments. Filenames preserve series, year, issue or source-page range.</p>
         </div>
         <label className="bulk-select-button">
           Select CBZ files
@@ -155,7 +188,7 @@ export default function BulkUploader({ onComplete }) {
                 <FileArchive size={16}/>
                 <div className="bulk-file-meta">
                   <b>{item.file.name}</b>
-                  <small>{item.key || item.error}</small>
+                  <small>{item.key ? (item.kind || "Comic issue") + " · " + item.key : item.error}</small>
                 </div>
                 <span>{formatSize(item.file.size)}</span>
                 {item.status === "done" ? <CheckCircle2 className="bulk-done" size={17}/> :
@@ -168,13 +201,13 @@ export default function BulkUploader({ onComplete }) {
           <div className="bulk-uploader-footer">
             <span>{readyCount} ready · {invalidCount} need renaming</span>
             <button onClick={uploadAll} disabled={uploading || readyCount === 0}>
-              <CloudUpload size={15}/>{uploading ? "Uploading files…" : "Upload selected issues"}
+              <CloudUpload size={15}/>{uploading ? "Uploading files…" : "Upload selected files"}
             </button>
           </div>
           {summary && <p className="bulk-summary" role="status">{summary}</p>}
         </>
       )}
-      <small className="bulk-hint">Expected filename format: <code>Secret Wars (2015) #01.cbz</code>. Uploads are private and sent in 10 MiB parts.</small>
+      <small className="bulk-hint">Issue: <code>Secret Wars (2015) #01.cbz</code>. Page segment: <code>Doctor Doom The Book of Doom Omnibus (2022) Part 01 (Pages 0001-0040).cbz</code>. Uploads remain private and use 10 MiB parts.</small>
     </section>
   );
 }
