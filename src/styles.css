@@ -9,3 +9,39 @@
 .status-ready{color:#8ab7a0;border-color:rgba(138,183,160,.35)}
 .reading-list{margin-top:22px}
 .reading-list .reading-row{min-height:76px}
+
+
+/* Local CBZ reader */
+.comic-reader-page{max-width:1320px}
+.reader-header{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:26px}
+.reader-title-row{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;padding:26px 0 28px;border-bottom:1px solid var(--line);margin-bottom:20px}
+.reader-title-row h1{font-family:'Barlow Condensed',Impact,sans-serif;font-size:clamp(42px,6vw,76px);line-height:.9;margin:15px 0 10px}
+.reader-title-row h1 span{color:#c05a4c}
+.reader-title-row p{font-size:12px;color:var(--muted);line-height:1.7;margin:0}
+.reader-file-button{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 18px;background:var(--paper);color:#181614;font-size:10px;font-weight:700;white-space:nowrap;cursor:pointer}
+.reader-file-button input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.reader-empty{min-height:360px;border:1px dashed #51443b;background:linear-gradient(145deg,#191715,#111110);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:34px}
+.reader-empty>svg{color:#c47767}
+.reader-empty h2{font-family:'Barlow Condensed';font-size:32px;margin:17px 0 8px}
+.reader-empty p{max-width:520px;color:#aaa198;font-size:12px;line-height:1.8}
+.reader-empty small{margin-top:14px;color:#c47767;font-size:10px;letter-spacing:1px}
+.reader-error{padding:13px 16px;margin:12px 0;background:#321c1a;border:1px solid #874139;color:#f0b7ac;font-size:12px}
+.reader-toolbar{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:12px 15px;background:#1b1a18;border:1px solid var(--line);font-size:10px;color:#bdb5aa}
+.reader-toolbar>span{overflow-wrap:anywhere}
+.reader-toolbar>div{display:flex;gap:6px}
+.reader-toolbar button{width:34px;height:32px;display:grid;place-items:center;background:#24221f;border:1px solid #484139;color:#e5ddd2}
+.reader-canvas{min-height:55vh;max-height:78vh;overflow:auto;display:flex;justify-content:center;align-items:flex-start;padding:18px;background:#080808;border:1px solid #292724}
+.comic-page{display:block;height:auto;box-shadow:0 8px 40px #0009}
+.comic-page.fit-width{width:min(100%,920px)}
+.comic-page.actual-page{width:auto;max-width:none}
+.comic-page.small-page{width:min(70%,640px)}
+.reader-controls{display:grid;grid-template-columns:1fr minmax(160px,360px) 1fr;align-items:center;gap:20px;padding:17px 0}
+.reader-controls>button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:0 15px;background:#24211e;border:1px solid #4a4038;color:#e8e0d5;font-size:10px}
+.reader-controls>button:last-child{justify-self:end}
+.reader-controls>button:disabled{opacity:.35;cursor:not-allowed}
+.reader-progress{text-align:center}
+.reader-progress>b{font-family:'Barlow Condensed';font-size:20px;letter-spacing:1px}
+.reader-progress>div{height:3px;background:#39342e;margin:8px 0}
+.reader-progress>div>span{display:block;height:100%;background:#b85a4c}
+.reader-progress small{font-size:9px;letter-spacing:1px;color:var(--muted)}
+@media(max-width:650px){.reader-title-row{align-items:flex-start;flex-direction:column}.reader-file-button{width:100%}.reader-canvas{min-height:45vh;padding:8px}.reader-controls{grid-template-columns:1fr 1fr;gap:10px}.reader-progress{grid-column:1/-1;grid-row:1}.reader-controls>button:last-child{justify-self:stretch}.reader-controls>button:first-child{justify-self:stretch}}
