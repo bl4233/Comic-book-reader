@@ -20,7 +20,7 @@ The browser never receives B2 credentials. The bucket must remain private; all c
 5. Restrict the key to the **doomsday-comics** bucket and the `comics/` file-name prefix. Choose **Read and Write** access. Do not use the master application key.
 6. Copy both the generated **keyID** and **applicationKey** immediately. Backblaze only displays the applicationKey once.
 
-The app needs the bucket list, file list, file read and file write capabilities. The bucket and `comics/` prefix restrictions keep the key scoped to this archive.
+The app needs the `listFiles`, `readFiles` and `writeFiles` capabilities. The bucket and `comics/` prefix restrictions keep the key scoped to this archive; no account-wide bucket listing or master-key access is required.
 
 ## Configure the Cloudflare Worker
 
