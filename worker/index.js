@@ -220,7 +220,7 @@ async function handleApi(request, env) {
     try { body = await request.json(); } catch { return json({ error: "Invalid login request." }, 400); }
     const password = typeof body.password === "string" ? body.password : "";
     if (!password || password.length > 1024 || !(await constantTimePasswordMatch(password, env.ARCHIVE_PASSWORD))) {
-      return json({ error: "Incorrect password." }, 401);
+      return json({ error: "Incorrect password.", providedLength: password.length }, 401);
     }
     const token = await createSession(env.SESSION_SECRET);
     return json({ authenticated: true }, 200, {
