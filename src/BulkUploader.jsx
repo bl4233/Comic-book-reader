@@ -98,9 +98,9 @@ export default function BulkUploader({ onComplete }) {
         body: JSON.stringify({ key: item.key, uploadId, parts }),
       });
       const finishData = await finish.json();
-      if (!finish.ok) throw new Error(finishData.error || "Oracle could not complete the upload.");
+      if (!finish.ok) throw new Error(finishData.error || "R2 could not complete the upload.");
       uploadId = "";
-      updateItem(item.id, { status: "done", progress: "Stored in Oracle" });
+      updateItem(item.id, { status: "done", progress: "Stored in R2" });
       return true;
     } catch (cause) {
       if (uploadId) {
