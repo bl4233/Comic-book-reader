@@ -74,3 +74,5 @@
 .reader-cloud-status.status-error{color:#d77f72}
 .reader-cloud-status.status-checking{color:#9b9388}
 @media(max-width:650px){.auth-session-bar{top:auto;bottom:68px;right:8px}.reader-file-actions{width:100%}}
+
+.reader-open-button{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:7px 10px;background:#33231f;border:1px solid #895447;color:#e8c5b7;font-size:9px;white-space:nowrap;cursor:pointer}.reader-open-button:hover{background:#49302a}.reading-list .status-ready,.reading-list .status-pending{font-size:8px}
