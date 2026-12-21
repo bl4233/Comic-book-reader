@@ -67,7 +67,7 @@ export default function AuthGate({ children }) {
           <input id="archive-password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
           {error && <p className="auth-error" role="alert">{error}</p>}
           <button className="auth-submit" type="submit" disabled={busy}>{busy ? "UNLOCKING…" : "UNLOCK ARCHIVE"}</button>
-          <small><ShieldCheck size={13}/> Files remain in a private Cloudflare R2 bucket.</small>
+          <small><ShieldCheck size={13}/> Files remain in a private Backblaze B2 bucket.</small>
         </form>
       </main>
     );
