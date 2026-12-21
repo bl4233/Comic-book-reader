@@ -1,21 +1,9 @@
 import React, { useEffect, useMemo, useState } from "react";
 import ComicReader from "./ComicReader.jsx";
 import BulkUploader from "./BulkUploader.jsx";
-import catalogue from "./data/catalogue.json";
 import { ChevronLeft, ChevronRight, Grid2X2, Library, List, Search, Shield } from "lucide-react";
 
 const palettes = ["doom", "blue", "gold", "violet", "red"];
-
-function objectKeyForRecord(record) {
-  const year = String(record.year || "").replace(/[^0-9]/g, "").slice(0, 4);
-  const issue = String(record.issue || "").trim();
-  if (!/^\d{4}$/.test(year) || !/^\d+(?:\.\d+)?$/.test(issue)) return "";
-  const slug = String(record.series || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  if (!slug) return "";
-  const padded = issue.includes(".") ? issue : issue.padStart(2, "0");
-  return "comics/" + slug + "/" + year + "/" + padded + ".cbz";
-}
 
 function titleFromSlug(slug) {
   return slug.split("-").filter(Boolean).map((part) => {
@@ -46,14 +34,12 @@ function recordFromStoredObject(object) {
   const match = String(object.key || "").match(/^comics\/(.+)\/(\d{4})\/([^/]+)\.cbz$/i);
   if (!match) return null;
   const [, slug, year, filename] = match;
-  const issue = filename.replace(/\.cbz$/i, "");
-  const metadata = catalogue.find((record) => objectKeyForRecord(record) === object.key);
+  const issue = filename.replace(/\.cbz$/i, "").replace(/^0+(?=\d)/, "");
   return {
-    ...(metadata || {}),
-    id: metadata?.id || object.key,
-    series: metadata?.series || titleFromSlug(slug),
-    year: metadata?.year || year,
-    issue: metadata?.issue || issue,
+    id: object.key,
+    series: titleFromSlug(slug),
+    year,
+    issue: issue || filename,
     type: "Comic issue",
     storageKey: object.key,
     size: Number(object.size || 0),
