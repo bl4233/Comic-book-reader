@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import JSZip from "jszip";
 import {
   ArrowLeft, Bookmark, BookOpen, Cloud, ChevronLeft, ChevronRight,
-  Grid3X3, Maximize2, Minimize2, Rows3, UploadCloud, X, ZoomIn, ZoomOut
+  Columns2, Grid3X3, Maximize2, Minimize2, Rows3, UploadCloud, X, ZoomIn, ZoomOut
 } from "lucide-react";
 
 const UPLOAD_CHUNK_SIZE = 10 * 1024 * 1024;
@@ -37,18 +37,41 @@ export default function ComicReader({ issue, onBack }) {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const readerRef = useRef(null);
   const scrollRef = useRef(null);
-  const pointerStart = useRef(null);
+  const activePointers = useRef(new Map());
+  const gesture = useRef(null);
+  const lastTap = useRef(0);
+  const [zoomLevel, setZoomLevel] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [immersiveMode, setImmersiveMode] = useState(false);
 
   const key = "dda-reader-" + issue.id;
+  const completionKey = "dda-complete-" + issue.id;
   const objectKey = getObjectKey(issue);
   const [saved, setSaved] = useState(() => {
     try { return Number(localStorage.getItem(key) || 0); } catch { return 0; }
   });
+  const [completed, setCompleted] = useState(() => {
+    try { return localStorage.getItem(completionKey) === "true"; } catch { return false; }
+  });
+
+  function markIssueComplete() {
+    setCompleted(true);
+    try { localStorage.setItem(completionKey, "true"); } catch {}
+  }
+
+  function undoIssueCompletion() {
+    setCompleted(false);
+    try { localStorage.removeItem(completionKey); } catch {}
+  }
 
   useEffect(() => () => pages.forEach((item) => URL.revokeObjectURL(item.url)), [pages]);
 
   useEffect(() => {
-    const onFullscreenChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    const onFullscreenChange = () => {
+      const active = Boolean(document.fullscreenElement);
+      setIsFullscreen(active);
+      if (!active) setImmersiveMode(false);
+    };
     document.addEventListener("fullscreenchange", onFullscreenChange);
     return () => document.removeEventListener("fullscreenchange", onFullscreenChange);
   }, []);
@@ -65,7 +88,8 @@ export default function ComicReader({ issue, onBack }) {
   }
 
   function goToPage(next) {
-    const target = Math.max(0, Math.min(pages.length - 1, Number(next)));
+    let target = Math.max(0, Math.min(pages.length - 1, Number(next)));
+    if (mode === "double" && target > 0 && target % 2 === 0) target -= 1;
     move(target);
     if (mode === "vertical") {
       requestAnimationFrame(() => {
@@ -76,6 +100,25 @@ export default function ComicReader({ issue, onBack }) {
     setThumbnailsOpen(false);
   }
 
+  function goNext() {
+    goToPage(mode === "double"
+      ? (page === 0 ? 1 : Math.min(page + 2, pages.length - 1))
+      : page + 1);
+  }
+
+  function goPrevious() {
+    goToPage(mode === "double"
+      ? (page <= 1 ? 0 : Math.max(1, page - 2))
+      : page - 1);
+  }
+
+  function setZoomPreset(preset) {
+    const levels = { small: 0.78, fit: 1, actual: 1.35 };
+    setZoom(preset);
+    setZoomLevel(levels[preset] || 1);
+    setPan({ x: 0, y: 0 });
+  }
+
   useEffect(() => {
     if (!pages.length) return;
     const onKey = (event) => {
@@ -84,10 +127,10 @@ export default function ComicReader({ issue, onBack }) {
       if (target instanceof HTMLElement && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
       if (event.key === "ArrowRight" || event.key === "PageDown" || event.key === " ") {
         event.preventDefault();
-        goToPage(page + 1);
+        goNext();
       } else if (event.key === "ArrowLeft" || event.key === "PageUp" || event.key === "Backspace") {
         event.preventDefault();
-        goToPage(page - 1);
+        goPrevious();
       } else if (event.key === "Home") {
         event.preventDefault(); goToPage(0);
       } else if (event.key === "End") {
@@ -100,11 +143,13 @@ export default function ComicReader({ issue, onBack }) {
         setControlsVisible((value) => !value);
       } else if (event.key.toLowerCase() === "f") {
         toggleFullscreen();
+      } else if (event.key === "Escape" && immersiveMode) {
+        setImmersiveMode(false);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [pages.length, page, mode]);
+  }, [pages.length, page, mode, immersiveMode]);
 
   useEffect(() => {
     if (mode !== "vertical" || !pages.length) return;
@@ -149,7 +194,19 @@ export default function ComicReader({ issue, onBack }) {
     return () => { active = false; };
   }, [objectKey]);
 
-  const progress = pages.length ? Math.round(((page + 1) / pages.length) * 100) : 0;
+  const displayedPageEnd = mode === "double" && page > 0
+    ? Math.min(page + 2, pages.length)
+    : page + 1;
+  const progress = pages.length ? Math.round((displayedPageEnd / pages.length) * 100) : 0;
+  const pageReadout = displayedPageEnd > page + 1
+    ? (page + 1) + "–" + displayedPageEnd
+    : String(page + 1);
+  const canGoNext = mode === "double"
+    ? (page === 0 ? pages.length > 1 : page + 2 < pages.length)
+    : page < pages.length - 1;
+  const finalPageVisible = mode === "double" && page > 0
+    ? displayedPageEnd === pages.length
+    : page === pages.length - 1;
 
   async function loadBlob(blob, name) {
     const zip = await JSZip.loadAsync(blob);
@@ -208,37 +265,164 @@ export default function ComicReader({ issue, onBack }) {
   }
 
   function handlePointerDown(event) {
-    if (mode !== "paged" || event.button > 0 || event.target.closest(".reader-edge")) return;
-    pointerStart.current = { x: event.clientX, y: event.clientY };
+    if (!["paged", "double"].includes(mode) || event.button > 0 || event.target.closest(".reader-edge")) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    activePointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+    if (activePointers.current.size >= 2) {
+      const points = [...activePointers.current.values()].slice(0, 2);
+      const dx = points[1].x - points[0].x;
+      const dy = points[1].y - points[0].y;
+      const bounds = event.currentTarget.getBoundingClientRect();
+      gesture.current = {
+        type: "pinch",
+        startDistance: Math.max(1, Math.hypot(dx, dy)),
+        startZoom: zoomLevel,
+        startPan: pan,
+        startMidX: (points[0].x + points[1].x) / 2 - bounds.left,
+        startMidY: (points[0].y + points[1].y) / 2 - bounds.top,
+      };
+      return;
+    }
+
+    gesture.current = {
+      type: zoomLevel > 1.02 ? "pan" : "swipe",
+      startX: event.clientX,
+      startY: event.clientY,
+      startPan: pan,
+      moved: false,
+    };
+  }
+
+  function handlePointerMove(event) {
+    if (!activePointers.current.has(event.pointerId)) return;
+    event.preventDefault();
+    activePointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+    if (activePointers.current.size >= 2 && gesture.current?.type === "pinch") {
+      const points = [...activePointers.current.values()].slice(0, 2);
+      const dx = points[1].x - points[0].x;
+      const dy = points[1].y - points[0].y;
+      const distance = Math.max(1, Math.hypot(dx, dy));
+      const midpointX = (points[0].x + points[1].x) / 2;
+      const midpointY = (points[0].y + points[1].y) / 2;
+      const bounds = event.currentTarget.getBoundingClientRect();
+      const ratio = distance / gesture.current.startDistance;
+      const nextZoom = Math.min(4, Math.max(1, gesture.current.startZoom * ratio));
+      const scaleRatio = nextZoom / gesture.current.startZoom;
+      const startMidX = gesture.current.startMidX - bounds.width / 2;
+      const startMidY = gesture.current.startMidY - bounds.height / 2;
+      const currentMidX = midpointX - bounds.left - bounds.width / 2;
+      const currentMidY = midpointY - bounds.top - bounds.height / 2;
+      setZoomLevel(nextZoom);
+      setZoom(nextZoom > 1.02 ? "actual" : "fit");
+      setPan({
+        x: currentMidX - scaleRatio * (startMidX - gesture.current.startPan.x),
+        y: currentMidY - scaleRatio * (startMidY - gesture.current.startPan.y),
+      });
+      gesture.current.moved = true;
+      return;
+    }
+
+    if (activePointers.current.size === 1 && gesture.current) {
+      const deltaX = event.clientX - gesture.current.startX;
+      const deltaY = event.clientY - gesture.current.startY;
+      if (Math.abs(deltaX) > 6 || Math.abs(deltaY) > 6) gesture.current.moved = true;
+      if (gesture.current.type === "pan") {
+        setPan({
+          x: gesture.current.startPan.x + deltaX,
+          y: gesture.current.startPan.y + deltaY,
+        });
+      }
+    }
   }
 
   function handlePointerUp(event) {
-    if (mode !== "paged" || !pointerStart.current) return;
-    const start = pointerStart.current;
-    pointerStart.current = null;
-    const deltaX = event.clientX - start.x;
-    const deltaY = event.clientY - start.y;
-    if (Math.abs(deltaX) > 55 && Math.abs(deltaX) > Math.abs(deltaY) * 1.2) {
-      goToPage(page + (deltaX < 0 ? 1 : -1));
+    if (!activePointers.current.has(event.pointerId)) return;
+    const activeGesture = gesture.current;
+    const point = { x: event.clientX, y: event.clientY };
+    activePointers.current.delete(event.pointerId);
+
+    if (activeGesture?.type === "pinch") {
+      const remaining = [...activePointers.current.values()][0];
+      gesture.current = remaining ? {
+        type: zoomLevel > 1.02 ? "pan" : "swipe",
+        startX: remaining.x,
+        startY: remaining.y,
+        startPan: pan,
+        moved: true,
+      } : null;
       return;
     }
-    if (Math.abs(deltaX) > 12 || Math.abs(deltaY) > 12) return;
+
+    gesture.current = null;
+    if (activePointers.current.size > 0 || !activeGesture) return;
+    if (activeGesture.type === "pan" && activeGesture.moved) return;
+
+    if (zoomLevel > 1.02) {
+      if (activeGesture.moved) return;
+      const now = Date.now();
+      if (now - lastTap.current < 320) setZoomPreset("fit");
+      lastTap.current = now;
+      return;
+    }
+
+    const deltaX = point.x - activeGesture.startX;
+    const deltaY = point.y - activeGesture.startY;
+    if (activeGesture.type === "swipe" && Math.abs(deltaX) > 55 && Math.abs(deltaX) > Math.abs(deltaY) * 1.2) {
+      deltaX < 0 ? goNext() : goPrevious();
+      return;
+    }
+    if (activeGesture.moved) return;
+
     const bounds = event.currentTarget.getBoundingClientRect();
-    const position = (event.clientX - bounds.left) / bounds.width;
-    if (position < 0.24) goToPage(page - 1);
-    else if (position > 0.76) goToPage(page + 1);
-    else setControlsVisible((value) => !value);
+    const position = (point.x - bounds.left) / bounds.width;
+    const now = Date.now();
+    if (position >= 0.3 && position <= 0.7 && now - lastTap.current < 320) {
+      setZoomPreset("actual");
+      lastTap.current = 0;
+    } else if (position < 0.24) {
+      goPrevious();
+      lastTap.current = 0;
+    } else if (position > 0.76) {
+      goNext();
+      lastTap.current = 0;
+    } else {
+      lastTap.current = now;
+      setControlsVisible((value) => !value);
+    }
+  }
+
+  function handlePointerCancel(event) {
+    activePointers.current.delete(event.pointerId);
+    gesture.current = null;
   }
 
   async function toggleFullscreen() {
     try {
-      if (!document.fullscreenElement) {
-        await readerRef.current?.requestFullscreen?.();
-      } else {
+      if (document.fullscreenElement) {
         await document.exitFullscreen?.();
+        setImmersiveMode(false);
+        return;
       }
-    } catch (cause) {
-      setError("Fullscreen is unavailable in this browser.");
+      if (immersiveMode) {
+        setImmersiveMode(false);
+        return;
+      }
+      if (document.fullscreenEnabled && readerRef.current?.requestFullscreen) {
+        try {
+          await readerRef.current.requestFullscreen();
+          setImmersiveMode(false);
+          return;
+        } catch {
+          // Fall back to a viewport-filling reader on iPhone browsers.
+        }
+      }
+      setImmersiveMode(true);
+      setControlsVisible(true);
+    } catch {
+      setImmersiveMode(true);
     }
   }
 
@@ -300,7 +484,7 @@ export default function ComicReader({ issue, onBack }) {
   const expectedFile = issue.series + " #" + issue.issue + ".cbz";
 
   return (
-    <div className="comic-reader-shell" ref={readerRef}>
+    <div className={"comic-reader-shell" + (immersiveMode ? " immersive" : "")} ref={readerRef}>
       <div className="reader-chrome">
         <div className="reader-topbar">
           <button className="reader-back" onClick={onBack} title="Back to library"><ArrowLeft size={17}/><span>Library</span></button>
@@ -311,11 +495,12 @@ export default function ComicReader({ issue, onBack }) {
           {pages.length > 0 && (
             <div className="reader-top-actions">
               <div className="reader-mode-switch" aria-label="Reading mode">
-                <button className={mode === "paged" ? "active" : ""} onClick={() => setMode("paged")} title="Paged reader"><BookOpen size={15}/><span>Page</span></button>
+                <button className={mode === "paged" ? "active" : ""} onClick={() => setMode("paged")} title="Single page"><BookOpen size={15}/><span>Page</span></button>
+                <button className={mode === "double" ? "active" : ""} onClick={() => setMode("double")} title="Two-page spread"><Columns2 size={15}/><span>Spread</span></button>
                 <button className={mode === "vertical" ? "active" : ""} onClick={() => setMode("vertical")} title="Continuous scroll"><Rows3 size={15}/><span>Scroll</span></button>
               </div>
               <button className={thumbnailsOpen ? "reader-icon-button active" : "reader-icon-button"} onClick={() => setThumbnailsOpen((value) => !value)} title="Page thumbnails (T)"><Grid3X3 size={17}/></button>
-              <button className="reader-icon-button" onClick={toggleFullscreen} title="Fullscreen (F)">{isFullscreen ? <Minimize2 size={17}/> : <Maximize2 size={17}/>}</button>
+              <button className="reader-icon-button" onClick={toggleFullscreen} title="Fullscreen / immersive (F)" aria-label={isFullscreen || immersiveMode ? "Exit fullscreen" : "Enter fullscreen"}>{isFullscreen || immersiveMode ? <Minimize2 size={17}/> : <Maximize2 size={17}/>}</button>
             </div>
           )}
         </div>
@@ -328,24 +513,36 @@ export default function ComicReader({ issue, onBack }) {
             <span>{cloudStatus === "available" ? <><Cloud size={12}/> Private cloud copy</> : "Local file"}</span>
           </div>
 
-          {mode === "paged" ? (
+          {["paged", "double"].includes(mode) ? (
             <div
               className="reader-page-viewport"
               onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
-              onPointerCancel={() => { pointerStart.current = null; }}
+              onPointerCancel={handlePointerCancel}
             >
-              <button className="reader-edge reader-edge-left" onClick={() => goToPage(page - 1)} aria-label="Previous page" disabled={page === 0}><ChevronLeft size={26}/></button>
-              <div className="reader-page-mat">
-                <img
-                  key={pages[page].url}
-                  className={"comic-page " + (zoom === "fit" ? "fit-width" : zoom === "small" ? "small-page" : "actual-page")}
-                  src={pages[page].url}
-                  alt={"Page " + (page + 1) + " of " + pages.length}
-                  draggable="false"
-                />
+              <button className="reader-edge reader-edge-left" onClick={goPrevious} aria-label="Previous page" disabled={page === 0}><ChevronLeft size={26}/></button>
+              <div
+                className={"reader-page-mat" + (mode === "double" ? " reader-page-spread" : "")}
+                style={{
+                  transform: "translate3d(" + pan.x + "px," + pan.y + "px,0) scale(" + zoomLevel + ")",
+                  transformOrigin: "center center",
+                }}
+              >
+                {(mode === "double" && page > 0 && page < pages.length - 1
+                  ? [pages[page], pages[page + 1]].filter(Boolean)
+                  : [pages[page]]
+                ).map((pageItem, index) => (
+                  <img
+                    key={pageItem.url}
+                    className={"comic-page " + (zoom === "fit" ? "fit-width" : zoom === "small" ? "small-page" : "actual-page")}
+                    src={pageItem.url}
+                    alt={"Page " + (page + index + 1) + " of " + pages.length}
+                    draggable="false"
+                  />
+                ))}
               </div>
-              <button className="reader-edge reader-edge-right" onClick={() => goToPage(page + 1)} aria-label="Next page" disabled={page === pages.length - 1}><ChevronRight size={26}/></button>
+              <button className="reader-edge reader-edge-right" onClick={goNext} aria-label="Next page" disabled={!canGoNext}><ChevronRight size={26}/></button>
             </div>
           ) : (
             <div className={"reader-vertical-viewport zoom-" + zoom} ref={scrollRef} onScroll={handleScroll}>
@@ -362,24 +559,31 @@ export default function ComicReader({ issue, onBack }) {
             <>
               <div className="reader-floating-tools">
                 <div className="reader-zoom-tools">
-                  <button onClick={() => setZoom("small")} title="Smaller page"><ZoomOut size={16}/></button>
-                  <button onClick={() => setZoom("fit")} title="Fit width"><Maximize2 size={15}/></button>
-                  <button onClick={() => setZoom("actual")} title="Original size"><ZoomIn size={16}/></button>
+                  <button onClick={() => setZoomPreset("small")} title="Smaller page"><ZoomOut size={16}/></button>
+                  <button onClick={() => setZoomPreset("fit")} title="Fit width / reset zoom"><Maximize2 size={15}/></button>
+                  <button onClick={() => setZoomPreset("actual")} title="Zoom in"><ZoomIn size={16}/></button>
                 </div>
               </div>
               <div className="reader-bottom-panel">
                 <div className="reader-page-navigation">
                   <button onClick={() => goToPage(0)} disabled={page === 0} title="First page"><ChevronLeft size={16}/><ChevronLeft size={16}/></button>
-                  <button onClick={() => goToPage(page - 1)} disabled={page === 0} title="Previous page"><ChevronLeft size={19}/></button>
+                  <button onClick={goPrevious} disabled={page === 0} title="Previous page"><ChevronLeft size={19}/></button>
                   <div className="reader-scrubber">
-                    <div className="reader-progress-label"><b>{page + 1}</b><span>/ {pages.length} pages</span><strong>{progress}%</strong></div>
+                    <div className="reader-progress-label"><b>{pageReadout}</b><span>/ {pages.length} pages</span><strong>{progress}%</strong></div>
                     <input aria-label="Jump to page" type="range" min="0" max={Math.max(0, pages.length - 1)} value={page} onChange={(event) => goToPage(Number(event.target.value))}/>
                   </div>
-                  <button onClick={() => goToPage(page + 1)} disabled={page === pages.length - 1} title="Next page"><ChevronRight size={19}/></button>
-                  <button onClick={() => goToPage(pages.length - 1)} disabled={page === pages.length - 1} title="Last page"><ChevronRight size={16}/><ChevronRight size={16}/></button>
+                  <button onClick={goNext} disabled={!canGoNext} title="Next page"><ChevronRight size={19}/></button>
+                  <button onClick={() => goToPage(pages.length - 1)} disabled={finalPageVisible} title="Last page"><ChevronRight size={16}/><ChevronRight size={16}/></button>
                   <button className="reader-page-number" onClick={() => setThumbnailsOpen(true)} title="Open page navigator">{String(page + 1).padStart(2, "0")}</button>
                 </div>
-                <div className="reader-bottom-hint"><span>← → TURN PAGE</span><i>·</i><span>SPACE NEXT</span><i>·</i><span>T THUMBNAILS</span><i>·</i><span>F FULLSCREEN</span></div>
+                <div className="reader-bottom-hint">
+                  <span>← → TURN PAGE</span><i>·</i><span>SPACE NEXT</span><i>·</i><span>T THUMBNAILS</span><i>·</i><span>F FULLSCREEN</span>
+                  {finalPageVisible && (
+                    <button className={completed ? "reader-complete is-complete" : "reader-complete"} onClick={completed ? undoIssueCompletion : markIssueComplete}>
+                      {completed ? "COMPLETED" : "MARK ISSUE COMPLETE"}
+                    </button>
+                  )}
+                </div>
               </div>
             </>
           )}
