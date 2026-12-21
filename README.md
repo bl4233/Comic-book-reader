@@ -1,26 +1,28 @@
 # Doomsday Archive
 
-A private Marvel reading-order and comic-library frontend built with React + Vite and served by a Cloudflare Worker. Comic CBZ files live in a **private Cloudflare R2 bucket**.
+A private Marvel reading-order and comic-library frontend built with React + Vite and served by a Cloudflare Worker. Comic CBZ files live in a **private Backblaze B2 bucket**.
 
 ## Architecture
 
 - **Cloudflare Workers Static Assets:** serves the React/Vite application.
-- **Cloudflare Worker API:** authenticates the private archive and streams comic objects from R2.
-- **Cloudflare R2:** stores CBZ files in a private object-storage bucket. The Worker accesses it through a native R2 binding; no S3 credentials or public bucket access are needed.
+- **Cloudflare Worker API:** authenticates the private archive, signs S3-compatible requests with AWS Signature Version 4, and streams comic objects.
+- **Backblaze B2:** stores CBZ files in a private bucket. The Worker accesses it through B2's S3-Compatible API.
 - **Reader:** loads the selected CBZ through the authenticated Worker and renders pages locally in the browser. Reading progress remains in that browser.
 
-The browser never talks directly to R2. The bucket stays private, and all comic requests pass through the authenticated Worker.
+The browser never receives B2 credentials. The bucket must remain private; all comic requests pass through the authenticated Worker.
 
-## Create the R2 bucket
+## Create the Backblaze B2 bucket
 
-1. Open the Cloudflare Dashboard and select **Storage & databases → R2 object storage**.
-2. Create a bucket named **doomsday-comics**.
-3. Choose **Standard** storage.
-4. Leave the bucket private. Do not enable public access or attach a public `r2.dev` domain.
+1. Sign in to the Backblaze web console and enable **B2 Cloud Storage**.
+2. Create a private bucket named **doomsday-comics**. Keep its bucket type private.
+3. Open the bucket details and copy its S3 endpoint. It has the form `https://s3.REGION.backblazeb2.com`. Record the exact region code shown for your account (for example, `us-west-004`). B2 accounts are tied to a single region.
+4. Open **Application Keys** and create a new standard application key.
+5. Restrict the key to the **doomsday-comics** bucket and the `comics/` file-name prefix. Choose **Read and Write** access. Do not use the master application key.
+6. Copy both the generated **keyID** and **applicationKey** immediately. Backblaze only displays the applicationKey once.
 
-The Wrangler configuration already binds this bucket to the Worker as `COMICS_BUCKET`.
+The app needs the bucket list, file list, file read and file write capabilities. The bucket and `comics/` prefix restrictions keep the key scoped to this archive.
 
-## Configure the archive password
+## Configure the Cloudflare Worker
 
 From the repository root:
 
@@ -29,19 +31,30 @@ npm install
 npx wrangler login
 ```
 
-Set these two Worker secrets. Wrangler prompts for each value; do not put them in the frontend or commit them:
+Set the following Worker variables and secrets in **Cloudflare Dashboard → Workers & Pages → doomsday-archive → Settings → Variables and Secrets**.
+
+| Name | Type | Value |
+| --- | --- | --- |
+| `B2_ENDPOINT` | Variable | The bucket's S3 endpoint, e.g. `https://s3.us-west-004.backblazeb2.com` |
+| `B2_REGION` | Variable | The exact region code shown in the B2 bucket details |
+| `B2_BUCKET` | Variable | `doomsday-comics` |
+| `B2_KEY_ID` | Secret | The generated application key ID |
+| `B2_APPLICATION_KEY` | Secret | The generated application key |
+| `ARCHIVE_PASSWORD` | Secret | Password used to unlock the archive |
+| `SESSION_SECRET` | Secret | Random secret used to sign seven-day session cookies |
+
+Alternatively, add each value through Wrangler's secret prompt:
 
 ```bash
+npx wrangler secret put B2_KEY_ID
+npx wrangler secret put B2_APPLICATION_KEY
 npx wrangler secret put ARCHIVE_PASSWORD
 npx wrangler secret put SESSION_SECRET
 ```
 
-- `ARCHIVE_PASSWORD` is the password used to unlock the archive.
-- `SESSION_SECRET` is a long random value used to sign seven-day session cookies. Generate a fresh random secret; do not reuse the archive password.
+Set `B2_ENDPOINT`, `B2_REGION`, and `B2_BUCKET` as Worker variables in the dashboard. There are no B2 credentials in the React/Vite frontend.
 
-There are no R2 access keys, endpoints, or region variables to configure. The Worker receives the bucket binding directly from Wrangler.
-
-For local Worker testing, copy `.dev.vars.example` to `.dev.vars` and replace both placeholders. Never commit `.dev.vars`.
+For local Worker testing, copy `.dev.vars.example` to `.dev.vars` and replace every placeholder. Never commit `.dev.vars`.
 
 ## Deploy
 
@@ -67,21 +80,23 @@ comics/secret-wars/2015/01.cbz
 comics/secret-wars/2015/02.cbz
 ```
 
-The reader can open a local CBZ and upload it to the private bucket. Uploads use the native R2 multipart API in 10 MiB parts. Subsequent reads are returned through the authenticated Worker, including HTTP byte-range requests.
+The reader can open a local CBZ and upload it to the private bucket. Uploads use B2's S3-compatible multipart API in 10 MiB parts. Subsequent reads are streamed through the authenticated Worker, including HTTP byte-range requests.
 
-## Free-tier note
+## Pricing and versioning notes
 
-R2 Standard currently includes 10 GB-month of storage, 1 million Class A operations, and 10 million Class B operations per month. Internet egress from R2 is free. Usage beyond the monthly free allocation is billed at Cloudflare's published rates, so keep an eye on storage and operations in the R2 dashboard.
+Backblaze currently includes the first 10 GB of stored data free. Standard B2 egress is free up to three times the account's average monthly stored data; additional egress is currently listed at $0.01/GB. Class A, B and C API calls are free for pay-as-you-go customers; Class D has a daily free allowance and is billed beyond it. Check the live pricing page before relying on a particular free allowance.
+
+B2 keeps file versions. Uploading a new comic under an existing object key creates a newer version; older versions can remain stored until lifecycle rules or explicit version deletion remove them. Avoid repeated re-uploads unless you intend to replace the stored issue.
 
 ## Security notes
 
-- Keep the R2 bucket private. Do not configure public bucket access.
-- Never expose the Worker binding or archive secrets to React/Vite client code.
+- Keep the B2 bucket private. Do not enable public access.
+- Use a standard, bucket-restricted application key with only the access needed for the archive. Never use the master application key.
+- Never put B2 credentials in React/Vite environment variables or client-side code.
 - Use a unique, long archive password and a random session-signing secret.
 - This is a single-password gate, not individual user accounts.
 - Sessions are stored in Secure, HttpOnly, SameSite=Strict cookies and expire after seven days.
 - Object API responses are marked private and non-cacheable.
-- Incomplete multipart uploads are automatically aborted by R2 after seven days.
 
 ## Run locally
 
