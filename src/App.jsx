@@ -1,3 +1,4 @@
+import React from 'react';
 import { useMemo, useState } from 'react';
 import { BookOpen, Bookmark, Check, ChevronRight, Compass, Grid2X2, Library, List, Search, Shield } from 'lucide-react';
 
