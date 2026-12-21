@@ -7,7 +7,7 @@ Repository-aware family-library and roadmap documentation:
 - [Implementation roadmap](docs/IMPLEMENTATION_ROADMAP.md)
 - [Data model and API contract](docs/DATA_MODEL_AND_API.md)
 
-The reading roadmap begins with **Doctor Doom: The Book of Doom Omnibus**. Its source is present locally, but its issue/story boundaries remain unverified; the application must keep it as a collected edition or clearly labelled page segments. The nine Secret Wars (2015) issues are currently the only complete issue files in private cloud storage.
+The reading roadmap begins with **Doctor Doom: The Book of Doom Omnibus**. Its 1,296 EPUB spine pages are staged locally as 33 checked CBZ page segments in `D:\Downloads\Marvel_comics_organised\Doom_Book_of_Doom_Reader_Parts`. These are technical page segments, not verified issue/story boundaries, and have not yet been uploaded. The nine Secret Wars (2015) issues are currently the only complete issue files in private cloud storage.
 
 A private Marvel reading-order and comic-library frontend built with React + Vite and served by a Cloudflare Worker. Comic CBZ files live in a **private Backblaze B2 bucket**.
 
@@ -65,6 +65,16 @@ Set `B2_ENDPOINT`, `B2_REGION`, and `B2_BUCKET` as Worker variables in the dashb
 
 For local Worker testing, copy `.dev.vars.example` to `.dev.vars` and replace every placeholder. Never commit `.dev.vars`.
 
+## Stage the Doom omnibus
+
+The verified local staging script reads the extracted EPUB in spine order and creates 40-page CBZ segments with page ranges in their filenames. It verifies the original EPUB hash, every source image reference, each ZIP archive, and a SHA-256 hash per part. It refuses to overwrite an existing output folder.
+
+```powershell
+python scripts/stage_epub_cbz_segments.py --pages-per-part 40
+```
+
+Output is written outside the repository to `D:\Downloads\Marvel_comics_organised\Doom_Book_of_Doom_Reader_Parts`. Comic archives and page images must never be committed to Git.
+
 ## Deploy
 
 ```bash
@@ -87,7 +97,10 @@ Example:
 ```
 comics/secret-wars/2015/01.cbz
 comics/secret-wars/2015/02.cbz
+comics/doctor-doom-the-book-of-doom-omnibus/2022/part-01-pages-0001-0040.cbz
 ```
+
+Collected-edition segments use a distinct page-range key. They must not be interpreted as issue numbers.
 
 The reader can open a local CBZ and upload it to the private bucket. Uploads use B2's S3-compatible multipart API in 10 MiB parts. Subsequent reads are streamed through the authenticated Worker, including HTTP byte-range requests.
 
