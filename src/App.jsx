@@ -1,72 +1,271 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import ComicReader from './ComicReader.jsx';
-import BulkUploader from './BulkUploader.jsx';
-import catalogue from './data/catalogue.json';
-import { BookOpen, Bookmark, Check, ChevronLeft, ChevronRight, Compass, Grid2X2, Library, List, Search, Shield, SlidersHorizontal, Sparkles, Star } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from "react";
+import ComicReader from "./ComicReader.jsx";
+import BulkUploader from "./BulkUploader.jsx";
+import catalogue from "./data/catalogue.json";
+import { ChevronLeft, ChevronRight, Grid2X2, Library, List, Search, Shield } from "lucide-react";
 
-const chapters = [
- {id:'doom',n:'01',title:'The Man Behind the Mask',sub:'Understand Victor von Doom',desc:'Start with the rivalry that defines Doom, then explore the making of the man behind the armour.',stop:'You know Doom’s origin, ambition and relationship with the Fantastic Four.',items:[['Fantastic Four','#5','1962','Doctor Doom’s first appearance'],['Fantastic Four','#6','1962','The rivalry takes shape'],['Books of Doom','#1–6','2005–06','Core origin story'],['Emperor Doom','Graphic novel','1987','Optional character study',1],['Triumph and Torment','Graphic novel','1989','Optional Doom story',1]]},
- {id:'four',n:'02',title:'The Fantastic Four Saga',sub:'The family, the future and the foundation',desc:'Jonathan Hickman builds the family relationships and ideas that become crucial to the final event.',stop:'Finish Hickman’s Fantastic Four / FF run. This is a satisfying complete chapter before the Avengers saga.',items:[['Dark Reign: Fantastic Four','#1–5','2009',''],['Fantastic Four','#570–588','2009–11',''],['FF','#1–11','2011',''],['Fantastic Four','#600–611','2011–12','Interleave with FF'],['FF','#12–23','2011–12','Complete the run'],['Fantastic Four','#605.1','2012','Read around #605–606']]},
- {id:'avengers',n:'03',title:'Avengers & Infinity',sub:'The scale expands',desc:'Read Avengers alongside New Avengers. The Infinity crossover is the first major convergence.',stop:'Stop after Infinity #6 and New Avengers #12. The event resolves, while the larger crisis continues.',items:[['New Avengers','#1–3','2013',''],['Avengers','#1–5','2013',''],['New Avengers','#4–6','2013',''],['Avengers','#6–17','2013–14',''],['Infinity','#1–6','2013','Interleave with both series'],['New Avengers','#7–12','2013–14',''],['Avengers','#18–23','2014','']]},
- {id:'time',n:'04',title:'Time Runs Out',sub:'The final countdown',desc:'The incursions accelerate. The Avengers and Illuminati stories converge into one endgame.',stop:'This is the final chapter before Secret Wars. Continue directly into the event for the intended payoff.',items:[['Avengers','#24–34','2014–15',''],['New Avengers','#13–23','2014–15',''],['Avengers','#35–44','2015','Time Runs Out'],['New Avengers','#24–33','2015','Time Runs Out']]},
- {id:'wars',n:'05',title:'Secret Wars',sub:'The end of everything',desc:'The culmination of Hickman’s long-form story. The central event is the main destination.',stop:'Secret Wars (2015) #9 is the end of the core Doomsday reading journey.',items:[['Secret Wars (2015)','#0','2015','FCBD prologue'],['Secret Wars (2015)','#1–9','2015','Main event'],['Secret Wars (1984)','#1–12','1984','Optional classic context',1],['Secret Wars: Last Days','Selected issues','2015','Optional companion stories',1],['Secret Wars Prelude','Collection','2015','Contains overlapping material',1]]}
-];
-const collections = [
- ['Doctor Doom: The Book of Doom','Omnibus','Doom-focused stories and appearances','51 catalogue entries','doom','Boundary review pending'],
- ['Fantastic Four by Jonathan Hickman Vol. 1','Omnibus','Dark Reign, Fantastic Four and early FF','30 catalogue entries','four','Boundary review pending'],
- ['Fantastic Four by Jonathan Hickman Vol. 2','Omnibus','FF and Fantastic Four through #611','31 catalogue entries','four','Boundary review pending'],
- ['Avengers by Jonathan Hickman Vol. 1','Omnibus','Avengers, New Avengers and Infinity','51 catalogue entries','avengers','Boundary review pending'],
- ['Avengers by Jonathan Hickman Vol. 2','Omnibus','Avengers, New Avengers and Time Runs Out','42 catalogue entries','avengers','Boundary review pending'],
- ['Secret Wars (2015) Main Event','Trade paperback','The complete nine-issue main event','9 mapped issues','wars','Issue ranges mapped'],
- ['Secret Wars (1984)','Series','The original twelve-issue event','12 issues','wars','Page mapping pending'],
- ['Secret Wars: Last Days','Trade paperback','Companion stories from the final days','24 catalogue entries','wars','Boundary review pending'],
- ['Secret Wars Prelude','Trade paperback','Selected lead-in stories and overlap material','9 catalogue entries','wars','Boundary review pending']
-];
-const read = key => { try { return JSON.parse(localStorage.getItem(key)||'[]'); } catch { return []; } };
-const palettes = ['doom','blue','gold','violet','red'];
+const palettes = ["doom", "blue", "gold", "violet", "red"];
+
 function objectKeyForRecord(record) {
- const year=String(record.year||'').replace(/[^0-9]/g,'').slice(0,4);
- const issue=String(record.issue||'').trim();
- if(!/^\d{4}$/.test(year)||!/^\d+(?:\.\d+)?$/.test(issue)) return '';
- const slug=String(record.series||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
- if(!slug) return '';
- const padded=issue.includes('.')?issue:issue.padStart(2,'0');
- return `comics/${slug}/${year}/${padded}.cbz`;
+  const year = String(record.year || "").replace(/[^0-9]/g, "").slice(0, 4);
+  const issue = String(record.issue || "").trim();
+  if (!/^\d{4}$/.test(year) || !/^\d+(?:\.\d+)?$/.test(issue)) return "";
+  const slug = String(record.series || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  if (!slug) return "";
+  const padded = issue.includes(".") ? issue : issue.padStart(2, "0");
+  return "comics/" + slug + "/" + year + "/" + padded + ".cbz";
 }
-function Cover({title,kind='COLLECTED EDITION',index=0,large=false}) {
- return <div className={`art-cover art-${palettes[index%palettes.length]} ${large?'art-large':''}`}><div className="art-top"><span>MARVEL ARCHIVE</span><span>№ {String(index+1).padStart(2,'0')}</span></div><div className="art-orbit"/><div className="art-copy"><small>{kind}</small><strong>{title}</strong><i>DOOMSDAY ARCHIVE</i></div><div className="art-bottom">CURATED READING COLLECTION</div></div>;
+
+function titleFromSlug(slug) {
+  return slug.split("-").filter(Boolean).map((part) => {
+    if (/^(x|ff)$/i.test(part)) return part.toUpperCase();
+    return part.charAt(0).toUpperCase() + part.slice(1);
+  }).join(" ");
 }
-export default function App(){
- const [page,setPage]=useState('home'),[chapter,setChapter]=useState('doom'),[query,setQuery]=useState(''),[optional,setOptional]=useState(false),[view,setView]=useState('grid'),[selectedSeries,setSelectedSeries]=useState(''),[readerIssue,setReaderIssue]=useState(null);
- const [done,setDone]=useState(()=>read('dda-done')),[saved,setSaved]=useState(()=>read('dda-saved'));
- const [storedObjects,setStoredObjects]=useState([]);
- const storedKeys=useMemo(()=>new Set(storedObjects.map(item=>item.key)),[storedObjects]);
- const refreshStoredObjects=async()=>{try{const response=await fetch('/api/comics',{credentials:'same-origin',cache:'no-store'});if(response.ok){const data=await response.json();setStoredObjects(data.objects||[]);}}catch{}};
- useEffect(()=>{refreshStoredObjects();},[]);
- const current=chapters.find(c=>c.id===chapter)||chapters[0];
- const shown=useMemo(()=>collections.filter(c=>c.join(' ').toLowerCase().includes(query.toLowerCase())),[query]);
- const toggle=(list,setter,key,storage)=>{const next=list.includes(key)?list.filter(x=>x!==key):[...list,key];setter(next);localStorage.setItem(storage,JSON.stringify(next));};
- const openChapter=id=>{setChapter(id);setPage('journey');window.scrollTo({top:0,behavior:'smooth'});};
- const nav=[['home','Discover',Compass],['journey','Reading path',BookOpen],['library','My library',Library]];
- return <div className="app-shell">
-  <aside className="rail"><button className="mark" onClick={()=>setPage('home')} aria-label="Home"><Shield size={23}/></button><div className="rail-rule"/>{nav.map(([id,label,Icon])=><button title={label} aria-label={label} className={`rail-link ${page===id?'is-active':''}`} onClick={()=>setPage(id)} key={id}><Icon size={19}/></button>)}<div className="rail-spacer"/><button className="rail-link" title="Bookmarks" onClick={()=>setPage('journey')}><Bookmark size={18}/></button><div className="avatar">D</div></aside>
-  <main className="main-area"><header className="topbar"><div className="wordmark"><span>DOOMSDAY</span><small>THE MARVEL READING ARCHIVE</small></div><div className="top-links"><span>EARTH-616</span><span className="top-divider"/><span>ARCHIVE EDITION 01</span></div></header>
-  {page==='home'&&<div className="page-wrap"><section className="feature"><div className="feature-shade"/><div className="feature-content"><div className="eyebrow"><span className="eyebrow-line"/> THE ROAD TO SECRET WARS <span className="eyebrow-muted">/ A CURATED READING JOURNEY</span></div><h1>EVERYTHING<br/><em>ENDS.</em></h1><p>Follow the stories, rivalries and impossible choices that lead to the rise of God Emperor Doom.</p><div className="feature-actions"><button className="button-light" onClick={()=>openChapter('doom')}>Start the reading path <ChevronRight size={16}/></button><button className="button-text" onClick={()=>setPage('library')}>Explore collections</button></div></div><div className="feature-art"><div className="sigil">D</div><div className="feature-caption"><span>VICTOR VON DOOM</span><b>LATVERIA · EARTH-616</b></div></div><div className="feature-index">01 <span>—</span> 05</div></section>
-   <div className="welcome-row"><div><div className="eyebrow">YOUR ARCHIVE</div><h2>Continue the story<span>.</span></h2></div><button className="text-link" onClick={()=>setPage('journey')}>View complete reading path <ChevronRight size={15}/></button></div>
-   <section className="chapter-shelf">{chapters.map((c,i)=><button className={`chapter-tile tile-${i}`} onClick={()=>openChapter(c.id)} key={c.id}><div className="tile-number">{c.n}</div><div className="tile-meta">{i===0?'ORIGIN & RIVALRY':i===1?'FAMILY & FUTURE':i===2?'THE INFINITY SAGA':i===3?'THE FINAL COUNTDOWN':'THE LAST INCURSION'}</div><h3>{c.title}</h3><div className="tile-bottom"><span>{c.items.filter(x=>!x[4]).length} reading entries</span><span className="tile-arrow"><ChevronRight size={16}/></span></div></button>)}</section>
-   <div className="section-line"><div><div className="eyebrow">FROM THE COLLECTION</div><h2>Collected editions<span>.</span></h2></div><button className="text-link" onClick={()=>setPage('library')}>Browse all <ChevronRight size={15}/></button></div>
-   <section className="collection-shelf">{collections.slice(0,5).map((c,i)=><button className="shelf-book" key={c[0]} onClick={()=>openChapter(c[4])}><Cover title={c[0]} index={i}/><b>{c[0]}</b><small>{c[1]} · {c[3]}</small></button>)}</section>
-   <footer className="site-footer"><span>DOOMSDAY ARCHIVE</span><span>UNOFFICIAL FAN-MADE PROJECT · NOT AFFILIATED WITH MARVEL</span></footer></div>}
-  {page==='journey'&&<div className="page-wrap inner-page"><div className="page-kicker">THE NARRATIVE PATH / 05 CHAPTERS</div><div className="inner-heading"><div><div className="eyebrow">READ IN STORY ORDER</div><h1>THE READING PATH<span>.</span></h1><p>Five chapters. One road to the end of everything.</p></div><div className="progress-block"><b>{done.length.toString().padStart(2,'0')}</b><span>ITEMS COMPLETED</span></div></div><div className="path-layout"><nav className="path-nav">{chapters.map(c=><button className={chapter===c.id?'selected':''} onClick={()=>setChapter(c.id)} key={c.id}><span>{c.n}</span><b>{c.title}</b><ChevronRight size={15}/></button>)}</nav><section className="path-detail"><div className="path-detail-top"><div><div className="eyebrow">CHAPTER {current.n} / {current.sub.toUpperCase()}</div><h2>{current.title}</h2><p>{current.desc}</p></div><Cover title={current.title} index={chapters.findIndex(c=>c.id===chapter)} /></div><div className="reading-toolbar"><b>READING CHECKLIST</b><label><input type="checkbox" checked={optional} onChange={e=>setOptional(e.target.checked)}/> Include optional stories</label></div>{current.items.filter(x=>optional||!x[4]).map((item,i)=>{const key=current.id+':'+item[0]+item[1],isDone=done.includes(key);return <div className={`reading-row ${isDone?'is-done':''}`} key={key}><button className="check-button" onClick={()=>toggle(done,setDone,key,'dda-done')}>{isDone?<Check size={14}/>:''}</button><span className="row-index">{String(i+1).padStart(2,'0')}</span><div className="row-title"><b>{item[0]} <em>{item[1]}</em></b><small>{item[3]||'Main reading path'}{item[4]?' · OPTIONAL':''}</small></div><span className="row-year">{item[2]}</span><button className={saved.includes(key)?'bookmark-button saved':'bookmark-button'} onClick={()=>toggle(saved,setSaved,key,'dda-saved')}><Bookmark size={16}/></button></div>})}<div className="stop-card"><Star size={17}/><div><b>A GOOD PLACE TO STOP</b><p>{current.stop}</p></div></div><div className="path-footer"><button disabled={current.n==='01'} onClick={()=>setChapter(chapters[chapters.findIndex(c=>c.id===chapter)-1].id)}><ChevronLeft size={15}/> Previous</button><button disabled={current.n==='05'} onClick={()=>setChapter(chapters[chapters.findIndex(c=>c.id===chapter)+1].id)}>Next chapter <ChevronRight size={15}/></button></div></section></div></div>}
-  {page==='reader'&&readerIssue&&<ComicReader issue={readerIssue} onBack={()=>{setPage('library');refreshStoredObjects();}}/>}
-  {page==='library'&&<div className="page-wrap inner-page">
-   <div className="page-kicker">THE COLLECTION / {catalogue.length} CATALOGUE RECORDS</div>
-   <div className="inner-heading"><div><div className="eyebrow">THE ARCHIVE SHELVES</div><h1>{selectedSeries||'THE LIBRARY'}<span>.</span></h1><p>{selectedSeries?'Issues and source records indexed for this series.':'Actual comics indexed from the Marvel master catalogue.'}</p></div><div className="progress-block"><b>{catalogue.length.toString().padStart(3,'0')}</b><span>CATALOGUE RECORDS</span></div></div>
-   <BulkUploader onComplete={refreshStoredObjects}/><div className="library-controls"><label className="search-field"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search series, issue numbers or source collections"/></label><div className="view-toggle"><button className={view==='grid'?'active':''} onClick={()=>setView('grid')}><Grid2X2 size={16}/></button><button className={view==='list'?'active':''} onClick={()=>setView('list')}><List size={16}/></button></div></div>
-   {selectedSeries ? <><button className="text-link" onClick={()=>setSelectedSeries('')}> <ChevronLeft size={15}/> All series</button>
-    <div className="reading-list">{catalogue.filter(r=>r.series===selectedSeries && (query===''||[r.issue,r.type,r.source,r.notes].join(' ').toLowerCase().includes(query.toLowerCase()))).map((r,i)=>{const ready=!!(r.pageStart&&r.pageEnd);return <div className="reading-row" key={r.id}><span className="row-index">{String(i+1).padStart(2,'0')}</span><div className="row-title"><b>{r.series} <em>#{r.issue}</em></b><small>{r.type} · {r.completeness} · {r.source}</small>{r.notes&&<small>{r.notes}</small>}</div><span className="row-year">{r.year}</span><span className={ready?'status-ready':'status-pending'}> {ready?'PAGES MAPPED':'NOT MAPPED'}</span>{r.type==='Comic issue'&&objectKeyForRecord(r)&&<><span className={storedKeys.has(objectKeyForRecord(r))?'status-ready':'status-pending'}>{storedKeys.has(objectKeyForRecord(r))?'IN CLOUD':'NOT STORED'}</span><button className="reader-open-button" onClick={()=>{setReaderIssue(r);setPage('reader')}}>{storedKeys.has(objectKeyForRecord(r))?'Read comic':'Open / Upload'} <ChevronRight size={14}/></button></>}</div>})}</div>
-   </> : <div className={`library-grid ${view==='list'?'list-mode':''}`}>{Array.from(new Map(catalogue.map(r=>[r.series,r])).keys()).filter(name=>{const rows=catalogue.filter(r=>r.series===name);return (name+' '+rows.map(r=>r.year+' '+r.issue+' '+r.source).join(' ')).toLowerCase().includes(query.toLowerCase());}).sort((a,b)=>a.localeCompare(b)).map((name,i)=>{const rows=catalogue.filter(r=>r.series===name);const full=rows.filter(r=>r.type==='Comic issue').length;const partial=rows.filter(r=>r.type==='Partial excerpt').length;return <button className="library-card" onClick={()=>{setSelectedSeries(name);setQuery('')}} key={name}><Cover title={name} kind={rows[0].year+' SERIES'} index={i}/><div className="library-card-info"><span>{rows[0].year} · {rows.length} RECORDS</span><b>{name}</b><p>{full} full issues {partial? '· '+partial+' partial excerpts':''}</p><small>{[...new Set(rows.map(r=>r.source))].length} source collection(s) <i>·</i> Open series</small></div></button>})}</div>}
-   <div className="catalogue-note"><Sparkles size={16}/><p><b>Source and page status are preserved.</b> The catalogue contains 235 full-issue records, 13 partial excerpts, 2 graphic novels and 1 incomplete source. Only 9 records have mapped page ranges; the rest are catalogue entries, not yet reader-ready files.</p></div>
-  </div>}
-  </main></div>;
+
+function formatSize(bytes) {
+  if (!Number.isFinite(Number(bytes))) return "—";
+  const value = Number(bytes);
+  if (value < 1024 * 1024) return (value / 1024).toFixed(0) + " KB";
+  return (value / (1024 * 1024)).toFixed(1) + " MiB";
+}
+
+function Cover({ title, index = 0 }) {
+  return (
+    <div className={"art-cover art-" + palettes[index % palettes.length]}>
+      <div className="art-top"><span>MARVEL ARCHIVE</span><span>FILE / {String(index + 1).padStart(2, "0")}</span></div>
+      <div className="art-orbit" />
+      <div className="art-copy"><small>STORED COMIC SERIES</small><strong>{title}</strong><i>DOOMSDAY ARCHIVE</i></div>
+      <div className="art-bottom">PRIVATE COLLECTION</div>
+    </div>
+  );
+}
+
+function recordFromStoredObject(object) {
+  const match = String(object.key || "").match(/^comics\/(.+)\/(\d{4})\/([^/]+)\.cbz$/i);
+  if (!match) return null;
+  const [, slug, year, filename] = match;
+  const issue = filename.replace(/\.cbz$/i, "");
+  const metadata = catalogue.find((record) => objectKeyForRecord(record) === object.key);
+  return {
+    ...(metadata || {}),
+    id: metadata?.id || object.key,
+    series: metadata?.series || titleFromSlug(slug),
+    year: metadata?.year || year,
+    issue: metadata?.issue || issue,
+    type: "Comic issue",
+    storageKey: object.key,
+    size: Number(object.size || 0),
+    lastModified: object.lastModified || null,
+  };
+}
+
+function compareIssues(a, b) {
+  const yearDiff = Number(a.year) - Number(b.year);
+  if (yearDiff) return yearDiff;
+  return String(a.issue).localeCompare(String(b.issue), undefined, { numeric: true });
+}
+
+export default function App() {
+  const [query, setQuery] = useState("");
+  const [view, setView] = useState("grid");
+  const [selectedSeries, setSelectedSeries] = useState("");
+  const [readerIssue, setReaderIssue] = useState(null);
+  const [storedObjects, setStoredObjects] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+
+  const refreshStoredObjects = async () => {
+    setLoading(true);
+    setLoadError("");
+    try {
+      const response = await fetch("/api/comics", {
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || "Could not load archive (" + response.status + ").");
+      }
+      const data = await response.json();
+      setStoredObjects(Array.isArray(data.objects) ? data.objects : []);
+    } catch (cause) {
+      setLoadError(cause.message || "Could not reach your private archive.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { refreshStoredObjects(); }, []);
+
+  const storedRecords = useMemo(() => storedObjects
+    .map(recordFromStoredObject)
+    .filter(Boolean)
+    .sort(compareIssues), [storedObjects]);
+
+  const totalSize = useMemo(
+    () => storedRecords.reduce((sum, record) => sum + record.size, 0),
+    [storedRecords]
+  );
+
+  const seriesGroups = useMemo(() => {
+    const groups = new Map();
+    for (const record of storedRecords) {
+      if (!groups.has(record.series)) groups.set(record.series, []);
+      groups.get(record.series).push(record);
+    }
+    return [...groups.entries()]
+      .map(([name, records]) => ({ name, records: records.sort(compareIssues) }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [storedRecords]);
+
+  const visibleGroups = useMemo(() => seriesGroups.filter((group) => {
+    const haystack = [group.name, ...group.records.map((record) =>
+      record.year + " " + record.issue
+    )].join(" ").toLowerCase();
+    return haystack.includes(query.toLowerCase());
+  }), [seriesGroups, query]);
+
+  const activeGroup = seriesGroups.find((group) => group.name === selectedSeries);
+  const visibleIssues = (activeGroup?.records || []).filter((record) =>
+    (record.series + " " + record.year + " " + record.issue).toLowerCase().includes(query.toLowerCase())
+  );
+
+  if (readerIssue) {
+    return (
+      <div className="app-shell">
+        <ComicReader
+          issue={readerIssue}
+          onBack={() => {
+            setReaderIssue(null);
+            refreshStoredObjects();
+          }}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="app-shell">
+      <aside className="rail">
+        <button className="mark" onClick={() => { setSelectedSeries(""); setQuery(""); }} aria-label="My library">
+          <Shield size={23} />
+        </button>
+        <div className="rail-rule" />
+        <button className="rail-link is-active" title="My library" aria-label="My library">
+          <Library size={19} />
+        </button>
+        <div className="rail-spacer" />
+        <div className="avatar">D</div>
+      </aside>
+
+      <main className="main-area">
+        <header className="topbar">
+          <div className="wordmark">
+            <span>DOOMSDAY</span>
+            <small>THE PRIVATE MARVEL ARCHIVE</small>
+          </div>
+          <div className="top-links">
+            <span>BACKBLAZE B2</span>
+            <span className="top-divider" />
+            <span>{storedRecords.length} STORED ISSUES</span>
+          </div>
+        </header>
+
+        <div className="page-wrap inner-page">
+          <div className="page-kicker">YOUR COLLECTION / {storedRecords.length} STORED ISSUES</div>
+          <div className="inner-heading">
+            <div>
+              <div className="eyebrow">THE ARCHIVE SHELVES</div>
+              <h1>{selectedSeries || "MY LIBRARY"}<span>.</span></h1>
+              <p>
+                {selectedSeries
+                  ? "Only issues currently stored in your private archive."
+                  : "Your private collection. Only uploaded comics appear here."}
+              </p>
+            </div>
+            <div className="progress-block">
+              <b>{storedRecords.length.toString().padStart(2, "0")}</b>
+              <span>ISSUES IN STORAGE</span>
+              <span className="library-total-size">{formatSize(totalSize)} TOTAL</span>
+            </div>
+          </div>
+
+          <BulkUploader onComplete={refreshStoredObjects} />
+
+          {loadError && <div className="reader-error" role="alert">{loadError}</div>}
+
+          <div className="library-controls">
+            <label className="search-field">
+              <Search size={17} />
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={selectedSeries ? "Search stored issues" : "Search your stored comics"}
+              />
+            </label>
+            {!selectedSeries && (
+              <div className="view-toggle">
+                <button className={view === "grid" ? "active" : ""} onClick={() => setView("grid")} aria-label="Grid view"><Grid2X2 size={16}/></button>
+                <button className={view === "list" ? "active" : ""} onClick={() => setView("list")} aria-label="List view"><List size={16}/></button>
+              </div>
+            )}
+          </div>
+
+          {selectedSeries ? (
+            <>
+              <button className="text-link" onClick={() => { setSelectedSeries(""); setQuery(""); }}>
+                <ChevronLeft size={15}/> All stored series
+              </button>
+              <div className="reading-list stored-issue-list">
+                {visibleIssues.map((record, index) => (
+                  <div className="reading-row stored-issue-row" key={record.storageKey}>
+                    <span className="row-index">{String(index + 1).padStart(2, "0")}</span>
+                    <div className="row-title">
+                      <b>{record.series} <em>#{record.issue}</em></b>
+                      <small>{record.year} · {formatSize(record.size)}</small>
+                    </div>
+                    <span className="stored-indicator">IN CLOUD</span>
+                    <button className="reader-open-button" onClick={() => setReaderIssue(record)}>
+                      Read comic <ChevronRight size={14}/>
+                    </button>
+                  </div>
+                ))}
+                {!visibleIssues.length && <div className="archive-empty">No stored issues match that search.</div>}
+              </div>
+            </>
+          ) : loading ? (
+            <div className="archive-empty">Loading your private collection…</div>
+          ) : !storedRecords.length ? (
+            <div className="archive-empty">
+              <Library size={26}/>
+              <h2>Your archive is empty.</h2>
+              <p>Upload CBZ files above. Only successfully stored comics will appear here.</p>
+            </div>
+          ) : (
+            <div className={"library-grid " + (view === "list" ? "list-mode" : "")}>
+              {visibleGroups.map((group, index) => (
+                <button className="library-card" onClick={() => { setSelectedSeries(group.name); setQuery(""); }} key={group.name}>
+                  <Cover title={group.name} index={index}/>
+                  <div className="library-card-info">
+                    <span>{group.records.length} STORED {group.records.length === 1 ? "ISSUE" : "ISSUES"}</span>
+                    <b>{group.name}</b>
+                    <p>{[...new Set(group.records.map((record) => record.year))].join(", ")}</p>
+                    <small>{formatSize(group.records.reduce((sum, record) => sum + record.size, 0))} · Open series <i>›</i></small>
+                  </div>
+                </button>
+              ))}
+              {!visibleGroups.length && <div className="archive-empty">No stored comics match that search.</div>}
+            </div>
+          )}
+
+          <footer className="site-footer">
+            <span>DOOMSDAY ARCHIVE</span>
+            <span>PRIVATE STORAGE · ONLY UPLOADED ISSUES ARE SHOWN</span>
+          </footer>
+        </div>
+      </main>
+    </div>
+  );
 }
