@@ -35,12 +35,42 @@ function recordFromStoredObject(object) {
   const match = String(object.key || "").match(/^comics\/(.+)\/(\d{4})\/([^/]+)\.cbz$/i);
   if (!match) return null;
   const [, slug, year, filename] = match;
-  const issue = filename.replace(/\.cbz$/i, "").replace(/^0+(?=\d)/, "");
+  const fileBase = filename.replace(/\.cbz$/i, "");
+  const isDoomOmnibus = slug.toLowerCase() === "doctor-doom-the-book-of-doom-omnibus";
+  const series = isDoomOmnibus
+    ? "Doctor Doom: The Book of Doom Omnibus"
+    : titleFromSlug(slug);
+  const fileSeriesName = isDoomOmnibus ? "Doctor Doom The Book of Doom Omnibus" : titleFromSlug(slug);
+  const segment = fileBase.match(/^part-(\d+)-pages-(\d+)-(\d+)$/i);
+  if (segment) {
+    const partNumber = Number(segment[1]);
+    const pageStart = Number(segment[2]);
+    const pageEnd = Number(segment[3]);
+    return {
+      id: object.key,
+      series,
+      fileSeriesName,
+      year,
+      issue: "part-" + String(partNumber).padStart(2, "0"),
+      displayLabel: "Part " + String(partNumber).padStart(2, "0")
+        + " · pages " + pageStart + "–" + pageEnd,
+      isSegment: true,
+      partNumber,
+      pageStart,
+      pageEnd,
+      type: "Collected edition page segment",
+      storageKey: object.key,
+      size: Number(object.size || 0),
+      lastModified: object.lastModified || null,
+    };
+  }
+  const issue = fileBase.replace(/^0+(?=\d)/, "");
   return {
     id: object.key,
-    series: titleFromSlug(slug),
+    series,
     year,
-    issue: issue || filename,
+    issue: issue || fileBase,
+    isSegment: false,
     type: "Comic issue",
     storageKey: object.key,
     size: Number(object.size || 0),
@@ -160,13 +190,13 @@ export default function App() {
           <div className="top-links">
             <span>BACKBLAZE B2</span>
             <span className="top-divider" />
-            <span>{storedRecords.length} STORED ISSUES</span>
+            <span>{storedRecords.length} STORED ITEMS</span>
           </div>
         </header>
 
         <div className="page-wrap inner-page">
-          {activePage === "journey" ? <ReadingJourney /> : <>
-          <div className="page-kicker">YOUR COLLECTION / {storedRecords.length} STORED ISSUES</div>
+          {activePage === "journey" ? <ReadingJourney storedRecords={storedRecords} /> : <>
+          <div className="page-kicker">YOUR COLLECTION / {storedRecords.length} STORED ITEMS</div>
           <div className="inner-heading">
             <div>
               <div className="eyebrow">THE ARCHIVE SHELVES</div>
@@ -179,7 +209,7 @@ export default function App() {
             </div>
             <div className="progress-block">
               <b>{storedRecords.length.toString().padStart(2, "0")}</b>
-              <span>ISSUES IN STORAGE</span>
+              <span>ITEMS IN STORAGE</span>
               <span className="library-total-size">{formatSize(totalSize)} TOTAL</span>
             </div>
           </div>
@@ -215,12 +245,12 @@ export default function App() {
                   <div className="reading-row stored-issue-row" key={record.storageKey}>
                     <span className="row-index">{String(index + 1).padStart(2, "0")}</span>
                     <div className="row-title">
-                      <b>{record.series} <em>#{record.issue}</em></b>
-                      <small>{record.year} · {formatSize(record.size)}</small>
+                      <b>{record.series} <em>{record.displayLabel || ("#" + record.issue)}</em></b>
+                      <small>{record.year} · {formatSize(record.size)}{record.isSegment ? " · Source pages " + record.pageStart + "–" + record.pageEnd : ""}</small>
                     </div>
                     <span className="stored-indicator">IN CLOUD</span>
                     <button className="reader-open-button" onClick={() => setReaderIssue(record)}>
-                      Read comic <ChevronRight size={14}/>
+                      {record.isSegment ? "Read part" : "Read comic"} <ChevronRight size={14}/>
                     </button>
                   </div>
                 ))}
@@ -241,7 +271,7 @@ export default function App() {
                 <button className="library-card" onClick={() => { setSelectedSeries(group.name); setQuery(""); }} key={group.name}>
                   <Cover title={group.name} index={index}/>
                   <div className="library-card-info">
-                    <span>{group.records.length} STORED {group.records.length === 1 ? "ISSUE" : "ISSUES"}</span>
+                    <span>{group.records.length} STORED {group.records[0]?.isSegment ? (group.records.length === 1 ? "PART" : "PARTS") : (group.records.length === 1 ? "ISSUE" : "ISSUES")}</span>
                     <b>{group.name}</b>
                     <p>{[...new Set(group.records.map((record) => record.year))].join(", ")}</p>
                     <small>{formatSize(group.records.reduce((sum, record) => sum + record.size, 0))} · Open series <i>›</i></small>
