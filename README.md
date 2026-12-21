@@ -1,29 +1,113 @@
 # Doomsday Archive
 
-A curated Marvel reading-order and comic-library frontend built with React + Vite.
+A private Marvel reading-order and comic-library frontend built with React + Vite and served by a Cloudflare Worker. Comic CBZ files live in a **private Backblaze B2 bucket**.
+
+## Architecture
+
+- **Cloudflare Workers Static Assets:** serves the React/Vite application.
+- **Cloudflare Worker API:** authenticates the private archive, signs S3-compatible requests with AWS Signature Version 4, and streams comic objects.
+- **Backblaze B2:** stores CBZ files in a private bucket. The Worker accesses it through B2's S3-Compatible API.
+- **Reader:** loads the selected CBZ through the authenticated Worker and renders pages locally in the browser. Reading progress remains in that browser.
+
+The browser never receives B2 credentials. The bucket must remain private; all comic requests pass through the authenticated Worker.
+
+## Create the Backblaze B2 bucket
+
+1. Sign in to the Backblaze web console and enable **B2 Cloud Storage**.
+2. Create a private bucket named **doomsday-comics**. Keep its bucket type private.
+3. Open the bucket details and copy its S3 endpoint. It has the form `https://s3.us-east-005.backblazeb2.com`. Record the exact region code shown for your account (your bucket's region is `us-east-005`). B2 accounts are tied to a single region.
+4. Open **Application Keys** and create a new standard application key.
+5. Restrict the key to the **doomsday-comics** bucket and the `comics/` file-name prefix. Choose **Read and Write** access. Do not use the master application key.
+6. Copy both the generated **keyID** and **applicationKey** immediately. Backblaze only displays the applicationKey once.
+
+The app needs the `listFiles`, `readFiles` and `writeFiles` capabilities. The bucket and `comics/` prefix restrictions keep the key scoped to this archive; no account-wide bucket listing or master-key access is required.
+
+## Configure the Cloudflare Worker
+
+From the repository root:
+
+```bash
+npm install
+npx wrangler login
+```
+
+Set the following Worker variables and secrets in **Cloudflare Dashboard → Workers & Pages → doomsday-archive → Settings → Variables and Secrets**.
+
+| Name | Type | Value |
+| --- | --- | --- |
+| `B2_ENDPOINT` | Variable | The bucket's S3 endpoint, e.g. `https://s3.us-east-005.backblazeb2.com` |
+| `B2_REGION` | Variable | The exact region code shown in the B2 bucket details |
+| `B2_BUCKET` | Variable | `doomsday-comics` |
+| `B2_KEY_ID` | Secret | The generated application key ID |
+| `B2_APPLICATION_KEY` | Secret | The generated application key |
+| `ARCHIVE_PASSWORD` | Secret | Password used to unlock the archive |
+| `SESSION_SECRET` | Secret | Random secret used to sign seven-day session cookies |
+
+Alternatively, add each value through Wrangler's secret prompt:
+
+```bash
+npx wrangler secret put B2_KEY_ID
+npx wrangler secret put B2_APPLICATION_KEY
+npx wrangler secret put ARCHIVE_PASSWORD
+npx wrangler secret put SESSION_SECRET
+```
+
+Set `B2_ENDPOINT`, `B2_REGION`, and `B2_BUCKET` as Worker variables in the dashboard. There are no B2 credentials in the React/Vite frontend.
+
+For local Worker testing, copy `.dev.vars.example` to `.dev.vars` and replace every placeholder. Never commit `.dev.vars`.
+
+## Deploy
+
+```bash
+npm install
+npm run deploy
+```
+
+The Wrangler configuration builds the SPA assets into `dist`, runs the Worker first for `/api/*`, and serves the React single-page application for other paths.
+
+## Object layout
+
+CBZ objects use this deterministic layout:
+
+```
+comics/{series-slug}/{year}/{issue-number}.cbz
+```
+
+Example:
+
+```
+comics/secret-wars/2015/01.cbz
+comics/secret-wars/2015/02.cbz
+```
+
+The reader can open a local CBZ and upload it to the private bucket. Uploads use B2's S3-compatible multipart API in 10 MiB parts. Subsequent reads are streamed through the authenticated Worker, including HTTP byte-range requests.
+
+## Pricing and versioning notes
+
+Backblaze currently includes the first 10 GB of stored data free. Standard B2 egress is free up to three times the account's average monthly stored data; additional egress is currently listed at $0.01/GB. Class A, B and C API calls are free for pay-as-you-go customers; Class D has a daily free allowance and is billed beyond it. Check the live pricing page before relying on a particular free allowance.
+
+B2 keeps file versions. Uploading a new comic under an existing object key creates a newer version; older versions can remain stored until lifecycle rules or explicit version deletion remove them. Avoid repeated re-uploads unless you intend to replace the stored issue.
+
+## Security notes
+
+- Keep the B2 bucket private. Do not enable public access.
+- Use a standard, bucket-restricted application key with only the access needed for the archive. Never use the master application key.
+- Never put B2 credentials in React/Vite environment variables or client-side code.
+- Use a unique, long archive password and a random session-signing secret.
+- This is a single-password gate, not individual user accounts.
+- Sessions are stored in Secure, HttpOnly, SameSite=Strict cookies and expire after seven days.
+- Object API responses are marked private and non-cacheable.
 
 ## Run locally
 
 ```bash
-npm install
 npm run dev
 ```
 
-Create a production build with `npm run build`.
+The private API requires the Worker. For local end-to-end testing, configure `.dev.vars` and use:
 
-## Initial build (0.1)
-- Overview dashboard and five-chapter reading journey.
-- Issue/story checklist with browser-local completion and bookmarks.
-- Searchable collection catalogue with grid/list views.
-- Responsive desktop and mobile layouts.
-- Reading data is a curated UI dataset, not yet imported from the master CSV.
-- Most omnibus page boundaries remain unverified. No comic page files or reader backend are connected yet.
-
-## Next steps
-1. Import and reconcile the master issue catalogue.
-2. Verify omnibus issue boundaries and duplicate sources.
-3. Add issue detail and a real CBZ/page reader.
-4. Design D1 schema and R2 object paths after page assets are verified.
-5. Add Cloudflare Worker API routes and progress sync.
+```bash
+npm run worker:dev
+```
 
 Unofficial fan-made project; not affiliated with Marvel.
