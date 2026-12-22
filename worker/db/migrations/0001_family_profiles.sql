@@ -4,6 +4,7 @@ CREATE TABLE IF NOT EXISTS family_profiles (
   id TEXT PRIMARY KEY,
   display_name TEXT NOT NULL CHECK (length(display_name) BETWEEN 1 AND 48),
   avatar_key TEXT NOT NULL DEFAULT 'doom',
+  role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('admin', 'member')),
   pin_salt TEXT NOT NULL,
   pin_hash TEXT NOT NULL,
   pin_kdf TEXT NOT NULL DEFAULT 'PBKDF2-SHA-256',
@@ -17,6 +18,10 @@ CREATE TABLE IF NOT EXISTS family_profiles (
 
 CREATE INDEX IF NOT EXISTS idx_family_profiles_active_order
   ON family_profiles(is_active, sort_order);
+
+-- A single family profile may hold the administrator role.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_family_profiles_single_admin
+  ON family_profiles(role) WHERE role = 'admin';
 
 CREATE TABLE IF NOT EXISTS profile_sessions (
   id TEXT PRIMARY KEY,
