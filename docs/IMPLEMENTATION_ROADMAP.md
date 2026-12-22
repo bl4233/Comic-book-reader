@@ -61,7 +61,7 @@ Original archives and extracted audit files are source material. Import tooling 
 
 Backblaze B2 currently contains the nine verified Secret Wars (2015) CBZs #01–#09: approximately **381.66 MiB** total. The CBZ sizes were matched to the local verified sources. A byte-range read of #01 was previously verified as HTTP 206 and returned a valid ZIP signature.
 
-No Doom, Fantastic Four, Avengers, Secret Wars #0, Prelude, Last Days or 1984 Secret Wars reader copy is currently confirmed in B2. The Doom omnibus has since been staged locally as 33 CBZ page segments (1,296 EPUB spine pages, 40 pages per part except the final part). The staged files pass ZIP integrity, page-count, object-key mapping and SHA-256 checks; they have not yet been uploaded.
+The 33 Doom omnibus CBZ page segments (1,296 EPUB spine pages) are now uploaded to private B2 and each object passed an authenticated HEAD check with the exact expected byte size. The nine verified Secret Wars (2015) CBZs #01–#09 remain stored alongside them. Fantastic Four, Avengers, Secret Wars #0, Prelude, Last Days and 1984 Secret Wars reader copies are not yet confirmed in B2.
 
 ---
 
@@ -352,7 +352,7 @@ An import is not a full site rebuild. It is a controlled pipeline:
 
 The final `Reading_Order.csv` starts with **Doctor Doom: The Book of Doom Omnibus**. Its original EPUB is present and has 1,296 extracted JPEG pages. Its EPUB NCX has generic “Page 1…Page 1296” navigation; it does not provide a story-level table of contents. The audit explicitly says issue/story boundaries remain Probable or Unresolved. Do not invent issue splits.
 
-The first practical reader milestone is complete locally: all 1,296 EPUB spine pages were mapped to exactly one existing JPEG with zero missing or ambiguous references, then staged in 33 CBZ segments under `D:\Downloads\Marvel_comics_organised\Doom_Book_of_Doom_Reader_Parts`. Each filename includes its page range (for example, `Part 01 (Pages 0001-0040)`), and the manifest explicitly sets `is_issue_boundary: false`. The 33 ZIP integrity checks, expected page counts, SHA-256 values and object-key mappings all pass. These remain local staged assets until deliberately uploaded. The next test is to upload Part 01 first and verify it on iPhone before uploading the other 32.
+The first import is complete: all 1,296 EPUB spine pages were mapped to exactly one existing JPEG with zero missing or ambiguous references, staged in 33 CBZ segments under `D:\Downloads\Marvel_comics_organised\Doom_Book_of_Doom_Reader_Parts`, and uploaded to private B2. Each filename includes its source-page range (for example, `Part 01 (Pages 0001-0040)`), and the manifest explicitly sets `is_issue_boundary: false`. All 33 local ZIP integrity checks, expected page counts, SHA-256 values and object-key mappings passed. All 33 cloud objects were then confirmed through authenticated HEAD requests with exact expected byte sizes. The original EPUB and extracted source remain unchanged.
 
 ---
 
@@ -502,7 +502,7 @@ Official references:
 | Milestone | Scope | Dependency / exit checkpoint |
 |---|---|---|
 | 0 — Reader stabilization | Fix fullscreen fallback, pinch/pan, spread navigation, explicit completion; real-device acceptance | Current frontend build passes and iPhone checks pass. |
-| 1 — Start Doom | Stage the collected edition as explicit page segments; upload Part 01 first; verify reader memory/gestures on iPhone; then upload remaining parts | 33 parts are staged locally and integrity-checked; cloud upload and real-device reading remain pending. |
+| 1 — Start Doom | Read the stored 33 page segments; validate mobile memory, fullscreen and pinch gestures; preserve unresolved story boundaries | 33 parts are stored in B2 and each object passed size verification; physical iPhone acceptance remains pending. |
 | 2 — D1 foundation | Create local D1 schema/migrations, repositories, seed/test fixtures; do not create production DB until reviewed | Schema tested locally; no secret/plain PIN. |
 | 3 — Family authentication | Admin and six profiles, PIN KDF, throttling, sessions, device/session admin | M2 complete; all auth API tests pass. |
 | 4 — Catalogue and permissions | Import metadata, asset registry, provider adapter, backend ACL middleware, incremental import UI | M2 and M3 complete; access-denial tests pass. |
@@ -514,11 +514,9 @@ Official references:
 
 ### Immediate next work
 
-1. Test the deployed reader on iPhone, particularly immersive mode, pinch/pan and two-page spreads.
-2. Upload only Doom Part 01 from the staged folder and verify it appears as a collected-edition page segment.
-3. Read Part 01 on iPhone; check page order, memory use, progress and explicit part completion.
-4. If that passes, upload the remaining 32 segments using the same bulk uploader.
-5. Begin the next reading-order source, Hickman Fantastic Four Vol. 1, only after its issue/page boundaries are verified; do not import unreviewed candidate ranges.
-6. Add local D1 schema and tests; review the migration plan before creating any production resource.
+1. Open Doom Part 01 from My Library and validate page order, fullscreen, pinch/pan, memory use and explicit part completion on iPhone.
+2. Continue through the remaining Doom page segments in sequence; keep segment edges distinct from story or issue boundaries.
+3. Audit the Hickman Fantastic Four Vol. 1 source boundaries before staging or importing the next reading-order material.
+4. Add local D1 schema and tests; review the migration plan before creating any production resource.
 
-No production D1 database, migration, profile set, bulk comic upload or paid service is part of the current implementation checkpoint.
+No production D1 database, migration, family profile set or paid service has been created. The only bulk asset import in this checkpoint was the 33-part Doctor Doom omnibus page-segment upload.
