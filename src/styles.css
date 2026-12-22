@@ -138,8 +138,8 @@
 .reader-stage{height:calc(100vh - 66px);min-height:420px;flex:1;position:relative;display:flex;flex-direction:column;overflow:hidden}
 .reader-stage-meta{position:absolute;z-index:3;top:15px;left:22px;right:22px;display:flex;justify-content:space-between;pointer-events:none;color:#777168;font-size:8px;letter-spacing:1.1px;text-transform:uppercase}
 .reader-stage-meta span:last-child{display:flex;align-items:center;gap:6px;color:#8ba792}
-.reader-page-viewport{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:auto;padding:48px 58px 75px;touch-action:pan-y;cursor:pointer;outline:none}
-.reader-page-mat{min-width:0;max-width:100%;display:flex;justify-content:center;align-items:center;position:relative;z-index:1;pointer-events:none}
+.reader-page-viewport{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:48px 58px 75px;touch-action:none;cursor:grab;outline:none}
+.reader-page-mat{min-width:0;max-width:100%;display:flex;justify-content:center;align-items:center;position:relative;z-index:1;pointer-events:none;will-change:transform}
 .reader-page-mat .comic-page{pointer-events:none;display:block;height:auto;object-fit:contain;box-shadow:0 14px 65px #000b;user-select:none;animation:reader-page-in .2s ease-out}
 .reader-page-mat .comic-page.fit-width{width:auto;max-width:min(100%,calc((100vh - 190px)*.76));max-height:calc(100vh - 185px)}
 .reader-page-mat .comic-page.actual-page{width:auto;max-width:none;max-height:none}
