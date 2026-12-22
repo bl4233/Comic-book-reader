@@ -1,6 +1,6 @@
 # Doomsday Archive — data model and API contract
 
-This is the contract for the family-library backend. The initial D1 schema migration is at `worker/db/migrations/0001_family_profiles.sql`; it defines `family_profiles.role` (`admin` or `member`) and a unique administrator-role index. Migration `0002_seed_blaze_rayan.sql` seeds Blaze as `admin` and Rayan as `member`. Both are intentionally inactive and PIN-unconfigured until their distinct PINs are set. Neither migration has been applied: no production D1 database is bound yet. The live Worker still uses the shared archive password.
+This is the contract for the family-library backend. The initial D1 schema migration is at `worker/db/migrations/0001_family_profiles.sql`; it defines `family_profiles.role` (`admin` or `member`) and a unique administrator-role index. Migration `0002_seed_blaze_rayan.sql` seeds Blaze as `admin` and Rayan as `member`. This is role data, not hard-coded authorization: runtime checks must use the authenticated profile's stored role, never its display name. Future role changes must update the database through an admin-only operation. Both are intentionally inactive and PIN-unconfigured until their distinct PINs are set. Neither migration has been applied: no production D1 database is bound yet. The live Worker still uses the shared archive password.
 
 ## API conventions
 
