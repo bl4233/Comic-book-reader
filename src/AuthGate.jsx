@@ -6,6 +6,7 @@ const PROFILES = [
   { id: "rayan", name: "Rayan" },
   { id: "thor", name: "Thor" },
   { id: "trigun", name: "Trigun" },
+  { id: "kiriyama", name: "Kiriyama" },
 ];
 
 function readActiveProfile() {
@@ -28,7 +29,7 @@ export default function AuthGate({ children }) {
     const selected = PROFILES.find((item) => item.name.toLocaleLowerCase("en-US") === normalized);
 
     if (!selected) {
-      setError("Profile not found. Enter Blaze, Rayan, Thor, or Trigun.");
+      setError("Profile not found. Enter Blaze, Rayan, Thor, Trigun, or Kiriyama.");
       return;
     }
 
@@ -74,7 +75,7 @@ export default function AuthGate({ children }) {
         <button className="auth-submit" type="submit">
           OPEN PROFILE <ArrowRight size={15}/>
         </button>
-        <small>Profiles: Blaze · Rayan · Thor · Trigun</small>
+        <small>Profiles: Blaze · Rayan · Thor · Trigun · Kiriyama</small>
       </form>
     </main>
   );
