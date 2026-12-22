@@ -1,80 +1,81 @@
-import React, { useEffect, useState } from "react";
-import { LockKeyhole, LogOut, ShieldCheck } from "lucide-react";
+import React, { useState } from "react";
+import { ArrowRight, BookOpen } from "lucide-react";
+
+const PROFILES = [
+  { id: "blaze", name: "Blaze" },
+  { id: "rayan", name: "Rayan" },
+  { id: "thor", name: "Thor" },
+  { id: "trigun", name: "Trigun" },
+];
+
+function readActiveProfile() {
+  try {
+    const id = sessionStorage.getItem("dda-active-profile");
+    return PROFILES.find((profile) => profile.id === id) || null;
+  } catch {
+    return null;
+  }
+}
 
 export default function AuthGate({ children }) {
-  const [status, setStatus] = useState("checking");
-  const [busy, setBusy] = useState(false);
+  const [profile, setProfile] = useState(readActiveProfile);
+  const [username, setUsername] = useState("");
   const [error, setError] = useState("");
 
-  async function checkSession() {
-    setStatus("checking");
-    try {
-      const response = await fetch("/api/session", { credentials: "same-origin", cache: "no-store" });
-      const data = await response.json();
-      setStatus(data.authenticated ? "authenticated" : "locked");
-    } catch {
-      setStatus("offline");
-    }
-  }
-
-  useEffect(() => { checkSession(); }, []);
-
-  async function signIn(event) {
+  function enterProfile(event) {
     event.preventDefault();
-    const form = event.currentTarget;
-    const formData = new FormData(form);
-    const submittedPassword = String(formData.get("password") || "");
-    setBusy(true);
-    setError("");
-    try {
-      const response = await fetch("/api/login", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ password: submittedPassword }),
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || "Could not sign in.");
-      }
-      setStatus("authenticated");
-    } catch (cause) {
-      setError(cause.message || "Could not reach the archive.");
-    } finally {
-      setBusy(false);
+    const normalized = username.trim().toLocaleLowerCase("en-US");
+    const selected = PROFILES.find((item) => item.name.toLocaleLowerCase("en-US") === normalized);
+
+    if (!selected) {
+      setError("Profile not found. Enter Blaze, Rayan, Thor, or Trigun.");
+      return;
     }
+
+    try { sessionStorage.setItem("dda-active-profile", selected.id); } catch {}
+    setError("");
+    setProfile(selected);
   }
 
-  async function signOut() {
-    try { await fetch("/api/logout", { method: "POST", credentials: "same-origin" }); }
-    finally { setStatus("locked"); }
+  function switchProfile() {
+    try { sessionStorage.removeItem("dda-active-profile"); } catch {}
+    setUsername("");
+    setError("");
+    setProfile(null);
   }
 
-  if (status === "checking") {
-    return <main className="auth-screen"><div className="auth-panel"><span className="auth-mark">D</span><p>CHECKING PRIVATE ARCHIVE</p></div></main>;
+  if (profile) {
+    return typeof children === "function" ? children(profile, switchProfile) : children;
   }
 
-  if (status === "offline") {
-    return <main className="auth-screen"><div className="auth-panel"><span className="auth-mark">D</span><p>ARCHIVE API UNAVAILABLE</p><h1>Connect the Worker.</h1><p className="auth-copy">The private archive needs the Cloudflare Worker API. Open the deployed Worker URL or run the app through Wrangler with its local environment configured.</p><button className="auth-submit" onClick={checkSession}>Retry connection</button></div></main>;
-  }
-
-  if (status !== "authenticated") {
-    return (
-      <main className="auth-screen">
-        <form className="auth-panel" onSubmit={signIn}>
-          <span className="auth-mark">D</span>
-          <div className="auth-kicker"><LockKeyhole size={14}/> PRIVATE READING ROOM</div>
-          <h1>DOOMSDAY<br/><em>ARCHIVE.</em></h1>
-          <p className="auth-copy">A private Marvel reading archive. Sign in to access your library and stored issues.</p>
-          <label className="auth-label" htmlFor="archive-password">ARCHIVE PASSWORD</label>
-          <input id="archive-password" name="password" type="password" autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} required />
-          {error && <p className="auth-error" role="alert">{error}</p>}
-          <button className="auth-submit" type="submit" disabled={busy}>{busy ? "UNLOCKING…" : "UNLOCK ARCHIVE"}</button>
-          <small><ShieldCheck size={13}/> Files remain in a private Backblaze B2 bucket.</small>
-        </form>
-      </main>
-    );
-  }
-
-  return <><div className="auth-session-bar"><span><ShieldCheck size={13}/> PRIVATE SESSION</span><button onClick={signOut}><LogOut size={13}/> Lock archive</button></div>{children}</>;
+  return (
+    <main className="auth-screen profile-screen">
+      <form className="auth-panel profile-panel" onSubmit={enterProfile}>
+        <span className="auth-mark"><BookOpen size={25}/></span>
+        <div className="auth-kicker">DOOMSDAY ARCHIVE / FAMILY LIBRARY</div>
+        <h1>WHO'S<br/><em>READING?</em></h1>
+        <p className="auth-copy">Enter your username to open your personal reading profile.</p>
+        <label className="auth-label" htmlFor="profile-username">USERNAME</label>
+        <input
+          id="profile-username"
+          name="username"
+          type="text"
+          value={username}
+          onChange={(event) => { setUsername(event.target.value); setError(""); }}
+          placeholder="Enter username"
+          autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          autoFocus
+          required
+        />
+        {error && <p className="auth-error" role="alert">{error}</p>}
+        <button className="auth-submit" type="submit">
+          OPEN PROFILE <ArrowRight size={15}/>
+        </button>
+        <small>Profiles: Blaze · Rayan · Thor · Trigun</small>
+      </form>
+    </main>
+  );
 }

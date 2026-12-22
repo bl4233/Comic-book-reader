@@ -83,7 +83,7 @@ function compareIssues(a, b) {
   return String(a.issue).localeCompare(String(b.issue), undefined, { numeric: true });
 }
 
-export default function App() {
+export default function App({ profile, onSwitchProfile }) {
   const [activePage, setActivePage] = useState("library");
   const [query, setQuery] = useState("");
   const [view, setView] = useState("grid");
@@ -153,6 +153,7 @@ export default function App() {
     return (
       <div className="app-shell">
         <ComicReader
+          profileId={profile?.id || "guest"}
           issue={readerIssue}
           onBack={() => {
             setReaderIssue(null);
@@ -177,19 +178,22 @@ export default function App() {
           <BookOpen size={19} />
         </button>
         <div className="rail-spacer" />
-        <div className="avatar">D</div>
+        <div className="avatar">{(profile?.name || "D").charAt(0).toUpperCase()}</div>
       </aside>
 
       <main className="main-area">
         <header className="topbar">
           <div className="wordmark">
             <span>DOOMSDAY</span>
-            <small>THE PRIVATE MARVEL ARCHIVE</small>
+            <small>THE FAMILY MARVEL ARCHIVE</small>
           </div>
           <div className="top-links">
+            <span>{profile?.name?.toUpperCase() || "PROFILE"} / PROFILE</span>
+            <span className="top-divider" />
             <span>BACKBLAZE B2</span>
             <span className="top-divider" />
             <span>{storedRecords.length} STORED ITEMS</span>
+            <button className="profile-switch-button" onClick={onSwitchProfile}>SWITCH PROFILE</button>
           </div>
         </header>
 
@@ -202,8 +206,8 @@ export default function App() {
               <h1>{selectedSeries || "MY LIBRARY"}<span>.</span></h1>
               <p>
                 {selectedSeries
-                  ? "Only issues currently stored in your private archive."
-                  : "Your private Doctor Doom collection. Only its 33 stored page segments are available right now."}
+                  ? "Only issues currently stored in the family archive."
+                  : "Your family Doctor Doom collection. Only its 33 stored page segments are available right now."}
               </p>
             </div>
             <div className="progress-block">
@@ -282,7 +286,7 @@ export default function App() {
 
           <footer className="site-footer">
             <span>DOOMSDAY ARCHIVE</span>
-            <span>PRIVATE STORAGE · ONLY UPLOADED ISSUES ARE SHOWN</span>
+            <span>FAMILY LIBRARY · ONLY UPLOADED ISSUES ARE SHOWN</span>
           </footer>
           </>}
         </div>

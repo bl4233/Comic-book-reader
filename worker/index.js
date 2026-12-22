@@ -241,7 +241,10 @@ async function handleApi(request, env) {
     });
   }
 
-  if (!(await hasValidSession(request, env))) return json({ error: "Authentication required." }, 401);
+  // Comic reading is profile-based on the client, not authenticated. Keep write APIs locked.
+  if (path.startsWith("/api/uploads/") && !(await hasValidSession(request, env))) {
+    return json({ error: "Upload authorization required." }, 401);
+  }
 
   try {
     if (path === "/api/comics" && request.method === "GET") {

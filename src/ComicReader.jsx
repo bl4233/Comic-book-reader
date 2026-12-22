@@ -19,7 +19,7 @@ function getObjectKey(issue) {
   return "comics/" + slugify(issue.series) + "/" + year + "/" + padded + ".cbz";
 }
 
-export default function ComicReader({ issue, onBack }) {
+export default function ComicReader({ issue, onBack, profileId = "guest" }) {
   const [pages, setPages] = useState([]);
   const [page, setPage] = useState(0);
   const [zoom, setZoom] = useState("fit");
@@ -47,8 +47,8 @@ export default function ComicReader({ issue, onBack }) {
   const [immersiveMode, setImmersiveMode] = useState(false);
   const cinemaMode = immersiveMode || isFullscreen;
 
-  const key = "dda-reader-" + issue.id;
-  const completionKey = "dda-complete-" + issue.id;
+  const key = "dda-reader-" + profileId + "-" + issue.id;
+  const completionKey = "dda-complete-" + profileId + "-" + issue.id;
   const objectKey = issue.storageKey || getObjectKey(issue);
   const [saved, setSaved] = useState(() => {
     try { return Number(localStorage.getItem(key) || 0); } catch { return 0; }
@@ -705,16 +705,14 @@ export default function ComicReader({ issue, onBack }) {
                 {loading ? "Opening…" : "Open local CBZ"}
                 <input type="file" accept=".cbz,.zip,application/zip" disabled={loading || uploading} onChange={(event) => loadFile(event.target.files?.[0])}/>
               </label>
-              <button className="reader-upload-button" onClick={uploadToCloud} disabled={!selectedFile || uploading}>
-                <UploadCloud size={15}/>{uploading ? "Uploading…" : "Upload to Backblaze B2"}
-              </button>
+
             </div>
           </div>
           {error && <div className="reader-error" role="alert">{error}</div>}
           <div className="reader-empty">
             <Bookmark size={24}/>
-            <h2>{loading ? "Loading comic pages…" : cloudStatus === "checking" ? "Checking your library…" : "Your comic, privately stored."}</h2>
-            <p>{cloudStatus === "missing" ? <>No cloud copy exists yet. Open <b>{expectedFile}</b> from your local library, then select <b>Upload to Backblaze B2</b> to store it under <code>{objectKey}</code>.</> : "Cloud copies are loaded through the authenticated archive Worker. They are not made public."}</p>
+            <h2>{loading ? "Loading comic pages…" : cloudStatus === "checking" ? "Checking your library…" : "Your comic is in the family archive."}</h2>
+            <p>{cloudStatus === "missing" ? <>No cloud copy exists yet. Open <b>{expectedFile}</b> from your local library.</> : "Cloud copies are streamed through the archive Worker. Profile names separate local reading progress; they do not restrict access to the archive."}</p>
             <small>Saved reading position: page {saved + 1}</small>
           </div>
         </div>
