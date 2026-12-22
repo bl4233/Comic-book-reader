@@ -27,6 +27,7 @@ export default function ComicReader({ issue, onBack }) {
     try { return localStorage.getItem("dda-reader-mode") || "paged"; } catch { return "paged"; }
   });
   const [controlsVisible, setControlsVisible] = useState(true);
+  const [controlsActivity, setControlsActivity] = useState(0);
   const [thumbnailsOpen, setThumbnailsOpen] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -44,6 +45,7 @@ export default function ComicReader({ issue, onBack }) {
   const [zoomLevel, setZoomLevel] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [immersiveMode, setImmersiveMode] = useState(false);
+  const cinemaMode = immersiveMode || isFullscreen;
 
   const key = "dda-reader-" + issue.id;
   const completionKey = "dda-complete-" + issue.id;
@@ -71,7 +73,10 @@ export default function ComicReader({ issue, onBack }) {
     const onFullscreenChange = () => {
       const active = Boolean(document.fullscreenElement);
       setIsFullscreen(active);
-      if (!active) setImmersiveMode(false);
+      if (!active) {
+        setImmersiveMode(false);
+        setControlsVisible(true);
+      }
     };
     document.addEventListener("fullscreenchange", onFullscreenChange);
     return () => document.removeEventListener("fullscreenchange", onFullscreenChange);
@@ -80,6 +85,14 @@ export default function ComicReader({ issue, onBack }) {
   useEffect(() => {
     try { localStorage.setItem("dda-reader-mode", mode); } catch {}
   }, [mode]);
+
+  // Cinema mode keeps the page unobstructed. Controls appear briefly after
+  // entering fullscreen or tapping the page, then fade away automatically.
+  useEffect(() => {
+    if (!cinemaMode || !controlsVisible || thumbnailsOpen) return;
+    const timer = window.setTimeout(() => setControlsVisible(false), 3200);
+    return () => window.clearTimeout(timer);
+  }, [cinemaMode, controlsVisible, thumbnailsOpen, controlsActivity]);
 
   useEffect(() => {
     if (mode === "double" && page > 0 && page % 2 === 0) {
@@ -396,6 +409,20 @@ export default function ComicReader({ issue, onBack }) {
     if (activePointers.current.size > 0 || !activeGesture) return;
     if (activeGesture.type === "pan" && activeGesture.moved) return;
 
+    const deltaX = point.x - activeGesture.startX;
+    const deltaY = point.y - activeGesture.startY;
+    if (zoomLevel <= 1.02 && activeGesture.type === "swipe"
+      && Math.abs(deltaX) > 55 && Math.abs(deltaX) > Math.abs(deltaY) * 1.2) {
+      deltaX < 0 ? goNext() : goPrevious();
+      return;
+    }
+
+    if (cinemaMode && !controlsVisible) {
+      if (!activeGesture.moved) setControlsVisible(true);
+      lastTap.current = 0;
+      return;
+    }
+
     if (zoomLevel > 1.02) {
       if (activeGesture.moved) return;
       const now = Date.now();
@@ -404,12 +431,6 @@ export default function ComicReader({ issue, onBack }) {
       return;
     }
 
-    const deltaX = point.x - activeGesture.startX;
-    const deltaY = point.y - activeGesture.startY;
-    if (activeGesture.type === "swipe" && Math.abs(deltaX) > 55 && Math.abs(deltaX) > Math.abs(deltaY) * 1.2) {
-      deltaX < 0 ? goNext() : goPrevious();
-      return;
-    }
     if (activeGesture.moved) return;
 
     const bounds = event.currentTarget.getBoundingClientRect();
@@ -447,16 +468,19 @@ export default function ComicReader({ issue, onBack }) {
       if (document.fullscreenElement) {
         await document.exitFullscreen?.();
         setImmersiveMode(false);
+        setControlsVisible(true);
         return;
       }
       if (immersiveMode) {
         setImmersiveMode(false);
+        setControlsVisible(true);
         return;
       }
       if (document.fullscreenEnabled && readerRef.current?.requestFullscreen) {
         try {
           await readerRef.current.requestFullscreen();
           setImmersiveMode(false);
+          setControlsVisible(true);
           return;
         } catch {
           // Fall back to a viewport-filling reader on iPhone browsers.
@@ -466,6 +490,7 @@ export default function ComicReader({ issue, onBack }) {
       setControlsVisible(true);
     } catch {
       setImmersiveMode(true);
+      setControlsVisible(true);
     }
   }
 
@@ -530,7 +555,15 @@ export default function ComicReader({ issue, onBack }) {
     : issue.series + " (" + issue.year + ") #" + issue.issue + ".cbz";
 
   return (
-    <div className={"comic-reader-shell" + (immersiveMode ? " immersive" : "")} ref={readerRef}>
+    <div
+      className={"comic-reader-shell" + (cinemaMode ? " immersive" : "") + (cinemaMode && !controlsVisible ? " immersive-controls-hidden" : "")}
+      ref={readerRef}
+      onClick={() => {
+        if (!cinemaMode) return;
+        if (controlsVisible) setControlsActivity((value) => value + 1);
+        else setControlsVisible(true);
+      }}
+    >
       <div className="reader-chrome">
         <div className="reader-topbar">
           <button className="reader-back" onClick={onBack} title="Back to library"><ArrowLeft size={17}/><span>Library</span></button>
