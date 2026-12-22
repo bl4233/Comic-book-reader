@@ -516,7 +516,7 @@ Official references:
 
 1. Keep the active library limited to the 33 Doom omnibus page segments; retain Secret Wars objects privately but do not expose them.
 2. Add the D1 binding and apply migrations 0001 and 0002 after the Worker device reconnects.
-3. Finish the admin PIN setup flow, then assign distinct PINs to the seeded Blaze and Rayan profiles before activating them.
+3. Finish the admin PIN setup flow for Blaze (the seeded administrator), then assign a separate member PIN to Rayan before activating either profile.
 4. Implement profile-specific reading progress and session revocation; add further profiles only when requested.
 5. Verify profile isolation on desktop and iPhone before enabling family use.
 
