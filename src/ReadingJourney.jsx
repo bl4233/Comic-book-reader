@@ -10,10 +10,10 @@ const chapters = [
     items: [
       {
         title: "Doctor Doom: The Book of Doom Omnibus",
-        description: "Selected Doom origin and history stories. The original EPUB contains 1,296 page images, but its navigation only labels pages; the audit does not establish issue-by-issue boundaries.",
-        source: "1,296 EPUB spine pages staged as 33 verified CBZ page segments",
-        status: "staged",
-        note: "The 33 local parts preserve EPUB spine order. They are technical page segments, not verified issue/story boundaries. Upload to private cloud storage is still pending."
+        description: "The complete 1,296-page omnibus is stored as 33 numbered CBZ page segments. The original EPUB navigation only labels pages; the audit does not establish issue-by-issue boundaries.",
+        source: "1,296 EPUB spine pages stored as 33 CBZ page segments in private B2",
+        status: "ready",
+        note: "The 33 stored parts preserve EPUB spine order. They are technical page segments, not verified issue/story boundaries."
       }
     ]
   },
@@ -128,7 +128,7 @@ export default function ReadingJourney({ storedRecords = [] }) {
         <div className="journey-start-copy">
           <div className="eyebrow">YOUR FIRST STOP</div>
           <h2>Doctor Doom: The Book of Doom Omnibus</h2>
-          <p>This is the correct starting source in the final reading-order CSV. Its 1,296 EPUB spine pages are staged in 33 numbered CBZ parts. {doomParts.length} of 33 parts are currently in your private cloud. These are page segments, not individual issues.</p>
+          <p>This is the correct starting source in the final reading-order CSV. All 1,296 EPUB spine pages are stored in 33 numbered CBZ parts. {doomParts.length} of 33 parts are currently in your private cloud. These are page segments, not individual issues.</p>
           <span className="journey-caution"><ShieldAlert size={14}/> Issue boundaries are unresolved — do not treat candidate page ranges as complete issues.</span>
         </div>
       </section>
@@ -159,8 +159,8 @@ export default function ReadingJourney({ storedRecords = [] }) {
                       <Status status={item.title === "Doctor Doom: The Book of Doom Omnibus" ? doomStatus : item.status} uploadedCount={doomParts.length}/>
                     </div>
                     <div className="journey-item-footer">
-                      <span>{item.title === "Doctor Doom: The Book of Doom Omnibus" ? "Local staged parts · " + doomParts.length + " of 33 uploaded" : item.source}</span>
-                      <small>{item.title === "Doctor Doom: The Book of Doom Omnibus" ? "33 checked CBZ page segments preserve EPUB spine order. Issue/story boundaries remain unverified; segment edges are not issue boundaries." : item.note}</small>
+                      <span>{item.title === "Doctor Doom: The Book of Doom Omnibus" ? "Private cloud parts · " + doomParts.length + " of 33 stored" : item.source}</span>
+                      <small>{item.title === "Doctor Doom: The Book of Doom Omnibus" ? "All 33 CBZ page segments are stored in private B2 and preserve EPUB spine order. Issue/story boundaries remain unverified; segment edges are not issue boundaries." : item.note}</small>
                     </div>
                   </article>
                 ))}
