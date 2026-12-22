@@ -247,7 +247,7 @@
 .comic-reader-shell.immersive .reader-chrome{position:absolute;top:0;left:0;right:0;height:auto;min-height:0;flex:0 0 auto;padding:9px 13px;background:linear-gradient(180deg,#080807eF 0%,#080807aa 70%,transparent 100%);border:0;z-index:10}
 .comic-reader-shell.immersive .reader-topbar{min-height:42px}
 .comic-reader-shell.immersive .reader-stage{height:100dvh;min-height:0;flex:1}
-.comic-reader-shell.immersive .reader-page-viewport{padding-top:55px;padding-bottom:75px}
+.comic-reader-shell.immersive .reader-page-viewport{padding:0;background:#000}
 .comic-reader-shell.immersive .reader-stage-meta{top:62px}
 .comic-reader-shell.immersive .reader-footer-caption{display:none}
 .comic-reader-shell.immersive .reader-floating-tools{top:62px}
@@ -256,7 +256,7 @@
 @media(max-width:700px){
   .comic-reader-shell.immersive .reader-chrome{padding:calc(5px + env(safe-area-inset-top)) 8px 6px}
   .comic-reader-shell.immersive .reader-stage{height:100dvh}
-  .comic-reader-shell.immersive .reader-page-viewport{padding:62px 5px 82px}
+  .comic-reader-shell.immersive .reader-page-viewport{padding:0}
   .comic-reader-shell.immersive .reader-stage-meta{top:65px}
   .comic-reader-shell.immersive .reader-floating-tools{top:82px;right:7px}
   .comic-reader-shell.immersive .reader-bottom-panel{bottom:max(7px,env(safe-area-inset-bottom));width:calc(100% - 12px)}
@@ -271,9 +271,9 @@
   .reader-page-mat .comic-page.fit-width{max-width:calc(100vw - 16px);max-height:calc(100dvh - 145px)}
   .reader-page-mat .comic-page.small-page{max-width:calc((100vw - 16px)*.82);max-height:calc(100dvh - 145px)}
 }
-.comic-reader-shell.immersive .reader-page-mat .comic-page.fit-width{max-width:calc(100vw - 112px);max-height:calc(100dvh - 150px)}
+.comic-reader-shell.immersive .reader-page-mat .comic-page.fit-width{max-width:100vw;max-height:100dvh;box-shadow:none}
 @media(max-width:700px){
-  .comic-reader-shell.immersive .reader-page-mat .comic-page.fit-width{max-width:calc(100vw - 12px);max-height:calc(100dvh - 142px)}
+  .comic-reader-shell.immersive .reader-page-mat .comic-page.fit-width{max-width:100vw;max-height:100dvh}
 }
 
 /* Two-page spread */
@@ -287,7 +287,32 @@
   .reader-page-mat.reader-page-spread .comic-page.small-page,
   .reader-page-mat.reader-page-spread .comic-page.actual-page{max-width:calc((100vw - 14px)/2);max-height:calc(100dvh - 145px);width:auto}
 }
-.comic-reader-shell.immersive .reader-page-mat.reader-page-spread .comic-page.fit-width{max-height:calc(100dvh - 150px)}
+.comic-reader-shell.immersive .reader-page-mat.reader-page-spread{max-width:100vw;gap:0}
+.comic-reader-shell.immersive .reader-page-mat.reader-page-spread .comic-page.fit-width{max-width:50vw;max-height:100dvh;box-shadow:none}
+
+/* Cinema presentation: the comic canvas owns the entire display; controls float above it. */
+.comic-reader-shell.immersive{background:#000;border:0;outline:0;isolation:isolate}
+.comic-reader-shell.immersive .reader-stage{background:#000}
+.comic-reader-shell.immersive .reader-page-viewport{padding:0!important;margin:0;width:100%;height:100%;background:#000;overflow:hidden}
+.comic-reader-shell.immersive .reader-page-mat{max-width:100vw;max-height:100dvh}
+.comic-reader-shell.immersive .reader-page-mat .comic-page{box-shadow:none}
+.comic-reader-shell.immersive .reader-edge{opacity:0!important;pointer-events:none!important}
+.comic-reader-shell.immersive .reader-vertical-viewport{padding:0!important;margin:0;overscroll-behavior:none}
+.comic-reader-shell.immersive .reader-vertical-page{width:100%;max-width:none;margin:0}
+.comic-reader-shell.immersive .reader-vertical-page img{width:100%;box-shadow:none}
+.comic-reader-shell.immersive .reader-chrome,
+.comic-reader-shell.immersive .reader-stage-meta,
+.comic-reader-shell.immersive .reader-floating-tools,
+.comic-reader-shell.immersive .reader-bottom-panel{transition:opacity .24s ease}
+.comic-reader-shell.immersive-controls-hidden .reader-chrome,
+.comic-reader-shell.immersive-controls-hidden .reader-stage-meta,
+.comic-reader-shell.immersive-controls-hidden .reader-floating-tools,
+.comic-reader-shell.immersive-controls-hidden .reader-bottom-panel,
+.comic-reader-shell.immersive-controls-hidden .reader-reveal-controls{
+  opacity:0;
+  pointer-events:none;
+}
+
 
 .reader-bottom-hint .reader-complete{margin-left:auto;padding:7px 10px;background:#432c25;border:1px solid #8d5a49;color:#f0c2b0;font-size:7px;font-weight:700;letter-spacing:1px;white-space:nowrap;cursor:pointer}
 .reader-bottom-hint .reader-complete.is-complete{background:#1f3027;border-color:#557b61;color:#b4d1bb}
