@@ -170,6 +170,26 @@
 .reader-bottom-hint i{font-style:normal;color:#b45a4a}
 .reader-reveal-controls{position:absolute;z-index:7;bottom:16px;left:50%;transform:translateX(-50%);padding:10px 16px;background:#1a1917e8;border:1px solid #51453b;color:#bcb0a2;font-size:8px;letter-spacing:1.5px}
 .reader-vertical-viewport{flex:1;min-height:0;overflow:auto;padding:34px 14px 110px;scroll-behavior:smooth;overscroll-behavior:contain}
+.reader-scroll-exit{
+  position:sticky;
+  top:8px;
+  z-index:10;
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  width:max-content;
+  margin:0 0 12px 8px;
+  padding:9px 12px;
+  border:1px solid #66564a;
+  background:#171614ed;
+  color:#e4d8ca;
+  box-shadow:0 4px 18px #0009;
+  font-size:10px;
+  letter-spacing:.5px;
+  cursor:pointer;
+}
+.reader-scroll-exit:hover{background:#34251f;border-color:#a56a59;color:#f1c6b6}
+
 .reader-vertical-page{width:min(100%,980px);margin:0 auto 20px;display:flex;flex-direction:column;align-items:center;position:relative;opacity:.82;transition:opacity .18s}
 .reader-vertical-page.current{opacity:1}
 .reader-vertical-page img{display:block;width:100%;height:auto;box-shadow:0 9px 35px #0008}
