@@ -61,7 +61,7 @@ Original archives and extracted audit files are source material. Import tooling 
 
 Backblaze B2 currently contains the nine verified Secret Wars (2015) CBZs #01–#09: approximately **381.66 MiB** total. The CBZ sizes were matched to the local verified sources. A byte-range read of #01 was previously verified as HTTP 206 and returned a valid ZIP signature.
 
-The 33 Doom omnibus CBZ page segments (1,296 EPUB spine pages) are now uploaded to private B2 and each object passed an authenticated HEAD check with the exact expected byte size. The nine verified Secret Wars (2015) CBZs #01–#09 remain stored alongside them. Fantastic Four, Avengers, Secret Wars #0, Prelude, Last Days and 1984 Secret Wars reader copies are not yet confirmed in B2.
+The 33 Doom omnibus CBZ page segments (1,296 EPUB spine pages) are uploaded to private B2 and each object passed an authenticated HEAD check with the exact expected byte size. The active Worker is being narrowed to expose only these Doom segments. The nine Secret Wars (2015) CBZs #01–#09 are retained in the private bucket but hidden from the active library; no source objects are deleted.
 
 ---
 
@@ -514,9 +514,9 @@ Official references:
 
 ### Immediate next work
 
-1. Open Doom Part 01 from My Library and validate page order, fullscreen, pinch/pan, memory use and explicit part completion on iPhone.
-2. Continue through the remaining Doom page segments in sequence; keep segment edges distinct from story or issue boundaries.
-3. Audit the Hickman Fantastic Four Vol. 1 source boundaries before staging or importing the next reading-order material.
-4. Add local D1 schema and tests; review the migration plan before creating any production resource.
+1. Keep the active library limited to the 33 Doom omnibus page segments; retain Secret Wars objects privately but do not expose them.
+2. Add the D1 binding and run the family-profile migration after the Worker device reconnects.
+3. Implement six PIN-protected family profiles, admin profile management, profile-specific reading progress and session revocation.
+4. Verify profile isolation on desktop and iPhone before enabling family use.
 
-No production D1 database, migration, family profile set or paid service has been created. The only bulk asset import in this checkpoint was the 33-part Doctor Doom omnibus page-segment upload.
+The repository now contains the initial family-profile schema migration, but no production D1 database or binding has been created yet. The current deployed authentication is still the shared archive password until profile authentication is completed.
