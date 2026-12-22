@@ -4,6 +4,7 @@ CREATE TABLE IF NOT EXISTS family_profiles (
   id TEXT PRIMARY KEY,
   display_name TEXT NOT NULL CHECK (length(display_name) BETWEEN 1 AND 48),
   avatar_key TEXT NOT NULL DEFAULT 'doom',
+  -- Authorization is role-based data. Application code must never infer roles from display names.
   role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('admin', 'member')),
   pin_salt TEXT NOT NULL,
   pin_hash TEXT NOT NULL,
