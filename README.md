@@ -7,7 +7,7 @@ Repository-aware family-library and roadmap documentation:
 - [Implementation roadmap](docs/IMPLEMENTATION_ROADMAP.md)
 - [Data model and API contract](docs/DATA_MODEL_AND_API.md)
 
-The reading roadmap begins with **Doctor Doom: The Book of Doom Omnibus**. Its 1,296 EPUB spine pages are staged locally as 33 checked CBZ page segments in `D:\Downloads\Marvel_comics_organised\Doom_Book_of_Doom_Reader_Parts`. These are technical page segments, not verified issue/story boundaries, and have not yet been uploaded. The nine Secret Wars (2015) issues are currently the only complete issue files in private cloud storage.
+The reading roadmap begins with **Doctor Doom: The Book of Doom Omnibus**. Its 1,296 EPUB spine pages are stored in Backblaze B2 as 33 checked CBZ page segments (Parts 01–33). These are technical page segments, not verified issue/story boundaries. The original EPUB and local staging copy remain untouched. The nine Secret Wars (2015) issues are currently the only complete issue files in private cloud storage.
 
 A private Marvel reading-order and comic-library frontend built with React + Vite and served by a Cloudflare Worker. Comic CBZ files live in a **private Backblaze B2 bucket**.
 
