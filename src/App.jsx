@@ -265,7 +265,7 @@ export default function App({ profile, onSwitchProfile }) {
             <div className="archive-empty">
               <Library size={26}/>
               <h2>Your archive is empty.</h2>
-              <p>Upload CBZ files above. Only successfully stored comics will appear here.</p>
+              <p>No comics are currently available in the archive.</p>
             </div>
           ) : (
             <div className={"library-grid " + (view === "list" ? "list-mode" : "")}>

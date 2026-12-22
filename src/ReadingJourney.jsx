@@ -11,7 +11,8 @@ export default function ReadingJourney({ storedRecords = [] }) {
   const doomParts = storedRecords.filter((record) =>
     record.isSegment && record.series === "Doctor Doom: The Book of Doom Omnibus"
   ).sort((a, b) => a.partNumber - b.partNumber);
-  const complete = doomParts.length === 33;
+  const complete = doomParts.length === 33
+    && doomParts.every((part, index) => part.partNumber === index + 1);
 
   return (
     <div className="reading-journey">

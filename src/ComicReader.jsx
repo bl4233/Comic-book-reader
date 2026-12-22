@@ -2,10 +2,8 @@ import React, { useEffect, useRef, useState } from "react";
 import JSZip from "jszip";
 import {
   ArrowLeft, Bookmark, BookOpen, Cloud, ChevronLeft, ChevronRight,
-  Columns2, Grid3X3, Maximize2, Minimize2, Rows3, UploadCloud, X, ZoomIn, ZoomOut
+  Columns2, Grid3X3, Maximize2, Minimize2, Rows3, X, ZoomIn, ZoomOut
 } from "lucide-react";
-
-const UPLOAD_CHUNK_SIZE = 10 * 1024 * 1024;
 
 function slugify(value) {
   return String(value || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
@@ -31,9 +29,7 @@ export default function ComicReader({ issue, onBack, profileId = "guest" }) {
   const [thumbnailsOpen, setThumbnailsOpen] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [uploading, setUploading] = useState(false);
   const [fileName, setFileName] = useState("");
-  const [selectedFile, setSelectedFile] = useState(null);
   const [cloudStatus, setCloudStatus] = useState("checking");
   const [isFullscreen, setIsFullscreen] = useState(false);
   const readerRef = useRef(null);
@@ -205,7 +201,7 @@ export default function ComicReader({ issue, onBack, profileId = "guest" }) {
     let active = true;
     async function openCloudCopy() {
       setLoading(true); setError(""); setCloudStatus("checking");
-      setPages([]); setPage(0); setSelectedFile(null);
+      setPages([]); setPage(0);
       try {
         const encodedKey = objectKey.split("/").map(encodeURIComponent).join("/");
         const response = await fetch("/api/comics/" + encodedKey, {
@@ -280,7 +276,7 @@ export default function ComicReader({ issue, onBack, profileId = "guest" }) {
   async function loadFile(file) {
     if (!file) return;
     setLoading(true); setError(""); setPages([]); setPage(0);
-    setFileName(file.name); setSelectedFile(file); setCloudStatus("missing");
+    setFileName(file.name); setCloudStatus("missing");
     try {
       await loadBlob(file, file.name);
     } catch (cause) {
@@ -494,61 +490,6 @@ export default function ComicReader({ issue, onBack, profileId = "guest" }) {
     }
   }
 
-  async function uploadToCloud() {
-    if (!selectedFile) return;
-    setUploading(true); setError("");
-    let uploadId = "";
-    try {
-      const start = await fetch("/api/uploads/initiate", {
-        method: "POST", credentials: "same-origin",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ key: objectKey }),
-      });
-      const startData = await start.json();
-      if (!start.ok) throw new Error(startData.error || "Could not start upload.");
-      uploadId = startData.uploadId;
-
-      const parts = [];
-      const totalParts = Math.max(1, Math.ceil(selectedFile.size / UPLOAD_CHUNK_SIZE));
-      for (let partNumber = 1; partNumber <= totalParts; partNumber += 1) {
-        const startAt = (partNumber - 1) * UPLOAD_CHUNK_SIZE;
-        const chunk = selectedFile.slice(startAt, Math.min(startAt + UPLOAD_CHUNK_SIZE, selectedFile.size));
-        const partUrl = new URL("/api/uploads/part", window.location.origin);
-        partUrl.searchParams.set("key", objectKey);
-        partUrl.searchParams.set("uploadId", uploadId);
-        partUrl.searchParams.set("partNumber", String(partNumber));
-        const partResponse = await fetch(partUrl, {
-          method: "PUT", credentials: "same-origin",
-          headers: { "content-type": "application/octet-stream" }, body: chunk,
-        });
-        const partData = await partResponse.json();
-        if (!partResponse.ok) throw new Error(partData.error || "Upload failed at part " + partNumber + ".");
-        parts.push(partData);
-      }
-
-      const finish = await fetch("/api/uploads/complete", {
-        method: "POST", credentials: "same-origin",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ key: objectKey, uploadId, parts }),
-      });
-      const finishData = await finish.json();
-      if (!finish.ok) throw new Error(finishData.error || "Backblaze B2 could not finish the upload.");
-      uploadId = "";
-      setCloudStatus("available");
-    } catch (cause) {
-      if (uploadId) {
-        fetch("/api/uploads/abort", {
-          method: "POST", credentials: "same-origin",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ key: objectKey, uploadId }),
-        }).catch(() => {});
-      }
-      setError(cause?.message || "Upload failed.");
-    } finally {
-      setUploading(false);
-    }
-  }
-
   const expectedFile = issue.isSegment
     ? (issue.fileSeriesName || issue.series) + " (" + issue.year + ") Part " + String(issue.partNumber).padStart(2, "0")
       + " (Pages " + String(issue.pageStart).padStart(4, "0") + "-" + String(issue.pageEnd).padStart(4, "0") + ").cbz"
@@ -626,6 +567,15 @@ export default function ComicReader({ issue, onBack, profileId = "guest" }) {
             </div>
           ) : (
             <div className={"reader-vertical-viewport zoom-" + zoom} ref={scrollRef} onScroll={handleScroll}>
+              <button
+                className="reader-scroll-exit"
+                onClick={onBack}
+                aria-label="Back to library"
+                title="Back to library"
+              >
+                <ArrowLeft size={15} />
+                <span>Library</span>
+              </button>
               {pages.map((item, index) => (
                 <div className={index === page ? "reader-vertical-page current" : "reader-vertical-page"} data-page-index={index} key={item.url}>
                   <img src={item.url} alt={"Page " + (index + 1)} loading={Math.abs(index - page) > 3 ? "lazy" : "eager"} />
@@ -703,7 +653,7 @@ export default function ComicReader({ issue, onBack, profileId = "guest" }) {
             <div className="reader-file-actions">
               <label className="reader-file-button">
                 {loading ? "Opening…" : "Open local CBZ"}
-                <input type="file" accept=".cbz,.zip,application/zip" disabled={loading || uploading} onChange={(event) => loadFile(event.target.files?.[0])}/>
+                <input type="file" accept=".cbz,.zip,application/zip" disabled={loading} onChange={(event) => loadFile(event.target.files?.[0])}/>
               </label>
 
             </div>
