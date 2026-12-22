@@ -1,6 +1,6 @@
 # Doomsday Archive — data model and API contract
 
-This is a design contract for the planned family-library backend. It does not imply that these routes or tables are implemented. The current Worker is still the single-password/B2 implementation described in `IMPLEMENTATION_ROADMAP.md`.
+This is the contract for the family-library backend. The initial D1 schema migration is now present at `worker/db/migrations/0001_family_profiles.sql`, but it is not applied: no production D1 database is bound yet. The live Worker still uses the shared archive password.
 
 ## API conventions
 
