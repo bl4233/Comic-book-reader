@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
 import ComicReader from "./ComicReader.jsx";
-import BulkUploader from "./BulkUploader.jsx";
 import ReadingJourney from "./ReadingJourney.jsx";
 import { BookOpen, ChevronLeft, ChevronRight, Grid2X2, Library, List, Search, Shield } from "lucide-react";
 
@@ -204,7 +203,7 @@ export default function App() {
               <p>
                 {selectedSeries
                   ? "Only issues currently stored in your private archive."
-                  : "Your private collection. Only uploaded comics appear here."}
+                  : "Your private Doctor Doom collection. Only its 33 stored page segments are available right now."}
               </p>
             </div>
             <div className="progress-block">
@@ -214,7 +213,6 @@ export default function App() {
             </div>
           </div>
 
-          <BulkUploader onComplete={refreshStoredObjects} />
 
           {loadError && <div className="reader-error" role="alert">{loadError}</div>}
 
