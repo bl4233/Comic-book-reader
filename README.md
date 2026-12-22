@@ -13,7 +13,7 @@ A private Marvel reading-order and comic-library frontend built with React + Vit
 
 ## Initial family profile names
 
-The requested first profile names are **Blaze** and **Rayan**. Their seed migration is `worker/db/migrations/0002_seed_blaze_rayan.sql`. The rows are intentionally created inactive with `pin_configured = 0`; each becomes usable only after an administrator assigns a unique PIN through the server-side profile setup flow. No default/shared PIN is created. The migration is prepared in GitHub but has not been applied because no D1 database is bound to the Worker yet.
+The first two family profiles are **Blaze (administrator)** and **Rayan (member)**. Their roles are stored in the `family_profiles.role` column and seeded by `worker/db/migrations/0002_seed_blaze_rayan.sql`. Both remain inactive with `pin_configured = 0`; Blaze's administrator privileges cannot be used until a unique admin PIN is configured and profile authentication is deployed. No default/shared PIN is created. The migrations are prepared in GitHub but have not been applied because no D1 database is bound to the Worker yet.
 
 ## Architecture
 
