@@ -567,6 +567,15 @@ export default function ComicReader({ issue, onBack, profileId = "guest" }) {
             </div>
           ) : (
             <div className={"reader-vertical-viewport zoom-" + zoom} ref={scrollRef} onScroll={handleScroll}>
+              <button
+                className="reader-scroll-exit"
+                onClick={onBack}
+                aria-label="Back to library"
+                title="Back to library"
+              >
+                <ArrowLeft size={15} />
+                <span>Library</span>
+              </button>
               {pages.map((item, index) => (
                 <div className={index === page ? "reader-vertical-page current" : "reader-vertical-page"} data-page-index={index} key={item.url}>
                   <img src={item.url} alt={"Page " + (index + 1)} loading={Math.abs(index - page) > 3 ? "lazy" : "eager"} />
