@@ -136,6 +136,13 @@ function validComicKey(key) {
     && !key.includes("..");
 }
 
+// Current family-library scope: expose only the 33 verified Doom omnibus segments.
+// Other private B2 objects are retained but are not available through this Worker.
+function isDoomLibraryKey(key) {
+  return typeof key === "string"
+    && /^comics\/doctor-doom-the-book-of-doom-omnibus\/2022\/part-(?:0[1-9]|[12][0-9]|3[0-3])-pages-\d{4}-\d{4}\.cbz$/i.test(key);
+}
+
 function decodeXml(value) {
   return value
     .replace(/&amp;/g, "&")
@@ -182,7 +189,7 @@ async function listComics(env) {
       const etag = block.match(/<ETag>([\s\S]*?)<\/ETag>/)?.[1];
       if (key) {
         const decodedKey = decodeXml(key);
-        if (!validComicKey(decodedKey)) continue;
+        if (!validComicKey(decodedKey) || !isDoomLibraryKey(decodedKey)) continue;
         all.push({
           key: decodedKey,
           size: Number(size || 0),
@@ -246,6 +253,7 @@ async function handleApi(request, env) {
       try { key = decodeURIComponent(path.slice("/api/comics/".length)); }
       catch { return json({ error: "Invalid object key." }, 400); }
       if (!validComicKey(key)) return json({ error: "Invalid object key." }, 400);
+      if (!isDoomLibraryKey(key)) return json({ error: "This archive currently exposes only the Doctor Doom omnibus." }, 404);
 
       const headers = new Headers();
       const range = request.headers.get("range");
@@ -271,6 +279,7 @@ async function handleApi(request, env) {
     if (path === "/api/uploads/initiate" && request.method === "POST") {
       const body = await request.json();
       if (!body || !validComicKey(body.key)) return json({ error: "Invalid comic object key." }, 400);
+      if (!isDoomLibraryKey(body.key)) return json({ error: "Only Doctor Doom omnibus segments are enabled." }, 403);
       const response = await s3Request(env, body.key, {
         method: "POST",
         headers: { "content-type": "application/octet-stream" },
@@ -289,7 +298,7 @@ async function handleApi(request, env) {
       const key = url.searchParams.get("key") || "";
       const uploadId = url.searchParams.get("uploadId") || "";
       const partNumber = Number(url.searchParams.get("partNumber"));
-      if (!validComicKey(key) || !uploadId || !Number.isInteger(partNumber) || partNumber < 1 || partNumber > 10000) {
+      if (!validComicKey(key) || !isDoomLibraryKey(key) || !uploadId || !Number.isInteger(partNumber) || partNumber < 1 || partNumber > 10000) {
         return json({ error: "Invalid multipart upload parameters." }, 400);
       }
       const body = await request.arrayBuffer();
@@ -311,7 +320,7 @@ async function handleApi(request, env) {
     if (path === "/api/uploads/complete" && request.method === "POST") {
       const body = await request.json();
       const { key, uploadId, parts } = body || {};
-      if (!validComicKey(key) || typeof uploadId !== "string" || !uploadId || !Array.isArray(parts) || parts.length < 1 || parts.length > 10000) {
+      if (!validComicKey(key) || !isDoomLibraryKey(key) || typeof uploadId !== "string" || !uploadId || !Array.isArray(parts) || parts.length < 1 || parts.length > 10000) {
         return json({ error: "Invalid multipart completion request." }, 400);
       }
       const ordered = [...parts].sort((a, b) => Number(a.partNumber) - Number(b.partNumber));
@@ -340,7 +349,7 @@ async function handleApi(request, env) {
 
     if (path === "/api/uploads/abort" && request.method === "POST") {
       const body = await request.json();
-      if (!body || !validComicKey(body.key) || typeof body.uploadId !== "string" || !body.uploadId) {
+      if (!body || !validComicKey(body.key) || !isDoomLibraryKey(body.key) || typeof body.uploadId !== "string" || !body.uploadId) {
         return json({ error: "Invalid abort request." }, 400);
       }
       const response = await s3Request(env, body.key, {
