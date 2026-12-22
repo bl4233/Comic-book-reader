@@ -1,4 +1,5 @@
--- Seed the first two requested family profile names.
+-- Seed the first two requested family profile names and their initial roles.
+-- These are initial database values, not name-based authorization rules. Runtime checks read family_profiles.role.
 -- They remain disabled and cannot authenticate until an administrator sets a PIN.
 ALTER TABLE family_profiles
   ADD COLUMN pin_configured INTEGER NOT NULL DEFAULT 0
