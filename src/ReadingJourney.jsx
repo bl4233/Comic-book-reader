@@ -1,187 +1,74 @@
 import React from "react";
-import { BookOpen, CheckCircle2, CircleDashed, Clock3, LockKeyhole, ShieldAlert } from "lucide-react";
+import { BookOpen, CheckCircle2, ShieldAlert } from "lucide-react";
 
-const chapters = [
-  {
-    number: "01",
-    title: "Doctor Doom Foundations",
-    subtitle: "Start with Victor von Doom",
-    intro: "The journey begins with Doctor Doom: The Book of Doom Omnibus. Read it as the collected source; do not treat unverified page ranges as complete individual issues.",
-    items: [
-      {
-        title: "Doctor Doom: The Book of Doom Omnibus",
-        description: "The complete 1,296-page omnibus is stored as 33 numbered CBZ page segments. The original EPUB navigation only labels pages; the audit does not establish issue-by-issue boundaries.",
-        source: "1,296 EPUB spine pages stored as 33 CBZ page segments in private B2",
-        status: "ready",
-        note: "The 33 stored parts preserve EPUB spine order. They are technical page segments, not verified issue/story boundaries."
-      }
-    ]
-  },
-  {
-    number: "02",
-    title: "Fantastic Four by Jonathan Hickman",
-    subtitle: "The family, the future and the foundation",
-    intro: "Follow the Fantastic Four and FF material in collected-edition order. The exact issue boundaries still need confirmation against the source volumes.",
-    items: [
-      {
-        title: "Dark Reign: Fantastic Four #1–5",
-        description: "Collected in Fantastic Four by Jonathan Hickman Omnibus Vol. 1.",
-        source: "Vol. 1 EPUB source and extracted pages found",
-        status: "pending",
-        note: "Issue-level start and end pages are not verified."
-      },
-      {
-        title: "Fantastic Four #570–588 · FF (2011) #1–5",
-        description: "Continue the Hickman Fantastic Four arc in the source omnibus sequence.",
-        source: "Vol. 1 EPUB source and extracted pages found",
-        status: "pending",
-        note: "Preserve omnibus narrative order; boundaries are still pending."
-      },
-      {
-        title: "FF (2011) #6–23 · Fantastic Four #600–611 · #605.1",
-        description: "Continue with Fantastic Four by Jonathan Hickman Omnibus Vol. 2.",
-        source: "Vol. 2 extracted CBZ page assets found",
-        status: "pending",
-        note: "Interleaving and issue boundaries are not yet safely mapped."
-      }
-    ]
-  },
-  {
-    number: "03",
-    title: "Avengers, New Avengers & Infinity",
-    subtitle: "The scale expands",
-    intro: "Read the Hickman Avengers and New Avengers material with Infinity integrated in the collected sequence.",
-    items: [
-      {
-        title: "Avengers #1–23 · New Avengers #1–12 · Infinity #1–6",
-        description: "Avengers Hickman Omnibus Vol. 1.",
-        source: "Original archive and extracted source pages found",
-        status: "pending",
-        note: "The volume audit is incomplete: 128 of 1,174 images have individual native-resolution review; 28 candidate groups remain Probable and none are Verified."
-      }
-    ]
-  },
-  {
-    number: "04",
-    title: "Incursions & Time Runs Out",
-    subtitle: "The final countdown",
-    intro: "The incursions accelerate and the Avengers and Illuminati stories converge toward the final event.",
-    items: [
-      {
-        title: "Avengers #24–44 · New Avengers #13–33",
-        description: "Avengers Hickman Omnibus Vol. 2, including Time Runs Out.",
-        source: "Original archive and extracted source pages found",
-        status: "pending",
-        note: "Candidate boundaries still need source-level verification."
-      }
-    ]
-  },
-  {
-    number: "05",
-    title: "Secret Wars (2015)",
-    subtitle: "The end of everything",
-    intro: "The central event. The nine main issues are already in private cloud storage.",
-    items: [
-      {
-        title: "Secret Wars #0 (FCBD)",
-        description: "The supplied complete 19-image CBR includes the prologue and Attack on Avengers bonus story.",
-        source: "Reader copy found in the final local package",
-        status: "pending",
-        note: "Not yet uploaded to private cloud storage."
-      },
-      {
-        title: "Secret Wars (2015) #1–9",
-        description: "The complete nine-issue main event in numerical order.",
-        source: "All nine verified CBZs are in Backblaze B2",
-        status: "ready",
-        note: "Available in My Library now."
-      }
-    ]
-  }
-];
-
-function Status({ status, uploadedCount = 0 }) {
-  if (status === "ready") return <span className="journey-status ready"><CheckCircle2 size={13}/> IN PRIVATE CLOUD</span>;
-  if (status === "partial") return <span className="journey-status staged"><CheckCircle2 size={13}/> {uploadedCount}/33 PARTS IN CLOUD</span>;
-  if (status === "staged") return <span className="journey-status staged"><CheckCircle2 size={13}/> 33 PARTS STAGED · UPLOAD PENDING</span>;
-  return <span className="journey-status pending"><Clock3 size={13}/> SOURCE FOUND · IMPORT PENDING</span>;
+function Status({ complete }) {
+  return complete
+    ? <span className="journey-status ready"><CheckCircle2 size={13}/> IN PRIVATE CLOUD</span>
+    : <span className="journey-status pending">IMPORT PENDING</span>;
 }
 
 export default function ReadingJourney({ storedRecords = [] }) {
-  const doomParts = storedRecords.filter((record) => record.isSegment && record.series === "Doctor Doom: The Book of Doom Omnibus");
-  const doomStatus = doomParts.length >= 33 ? "ready" : doomParts.length > 0 ? "partial" : "staged";
+  const doomParts = storedRecords.filter((record) =>
+    record.isSegment && record.series === "Doctor Doom: The Book of Doom Omnibus"
+  ).sort((a, b) => a.partNumber - b.partNumber);
+  const complete = doomParts.length === 33;
 
   return (
     <div className="reading-journey">
-      <div className="page-kicker">THE DOOM TO SECRET WARS SAGA / SOURCE-VERIFIED READING ORDER</div>
+      <div className="page-kicker">DOOMSDAY ARCHIVE / CURRENT LIBRARY</div>
       <div className="journey-heading">
         <div>
-          <div className="eyebrow">THE ROADMAP</div>
-          <h1>EVERYTHING <em>ENDS.</em></h1>
-          <p>Begin with Doom. Follow Hickman's story through the incursions and into Secret Wars.</p>
+          <div className="eyebrow">THE READING ROOM</div>
+          <h1>THE BOOK OF <em>DOOM.</em></h1>
+          <p>The library is currently limited to Doctor Doom: The Book of Doom Omnibus.</p>
         </div>
-        <div className="journey-count"><b>05</b><span>CHAPTERS</span></div>
+        <div className="journey-count"><b>{String(doomParts.length).padStart(2, "0")}</b><span>OF 33 PARTS</span></div>
       </div>
 
       <section className="journey-start">
         <div className="journey-start-mark"><BookOpen size={24}/></div>
         <div className="journey-start-copy">
-          <div className="eyebrow">YOUR FIRST STOP</div>
+          <div className="eyebrow">YOUR FIRST AND ONLY STOP</div>
           <h2>Doctor Doom: The Book of Doom Omnibus</h2>
-          <p>This is the correct starting source in the final reading-order CSV. All 1,296 EPUB spine pages are stored in 33 numbered CBZ parts. {doomParts.length} of 33 parts are currently in your private cloud. These are page segments, not individual issues.</p>
-          <span className="journey-caution"><ShieldAlert size={14}/> Issue boundaries are unresolved — do not treat candidate page ranges as complete issues.</span>
+          <p>All 1,296 EPUB spine pages are stored as 33 numbered CBZ page segments. The segments preserve original EPUB order; they are not verified individual issue boundaries.</p>
+          <span className="journey-caution"><ShieldAlert size={14}/> Do not treat the 40-page segment edges as comic issue boundaries.</span>
         </div>
       </section>
 
       <div className="journey-timeline">
-        {chapters.map((chapter, index) => (
-          <section className="journey-chapter" key={chapter.number}>
-            <div className="journey-node-column">
-              <div className={index === 0 ? "journey-node first" : "journey-node"}>{chapter.number}</div>
-              {index < chapters.length - 1 && <div className="journey-connector"/>}
+        <section className="journey-chapter">
+          <div className="journey-node-column">
+            <div className="journey-node first">01</div>
+          </div>
+          <div className="journey-chapter-content">
+            <div className="journey-chapter-heading">
+              <div>
+                <div className="eyebrow">CURRENT COLLECTION</div>
+                <h2>Doctor Doom Foundations</h2>
+              </div>
+              <Status complete={complete}/>
             </div>
-            <div className="journey-chapter-content">
-              <div className="journey-chapter-heading">
-                <div>
-                  <div className="eyebrow">CHAPTER {chapter.number} / {chapter.subtitle.toUpperCase()}</div>
-                  <h2>{chapter.title}</h2>
+            <p className="journey-intro">The complete collected edition is available in the private cloud library.</p>
+            <div className="journey-items">
+              <article className="journey-item">
+                <div className="journey-item-head">
+                  <div>
+                    <b>Doctor Doom: The Book of Doom Omnibus</b>
+                    <p>1,296 source pages · 33 technical CBZ segments · 2,097,432,053 bytes staged and verified in private B2.</p>
+                  </div>
                 </div>
-              </div>
-              <p className="journey-intro">{chapter.intro}</p>
-              <div className="journey-items">
-                {chapter.items.map((item) => (
-                  <article className="journey-item" key={item.title}>
-                    <div className="journey-item-head">
-                      <div>
-                        <b>{item.title}</b>
-                        <p>{item.description}</p>
-                      </div>
-                      <Status status={item.title === "Doctor Doom: The Book of Doom Omnibus" ? doomStatus : item.status} uploadedCount={doomParts.length}/>
-                    </div>
-                    <div className="journey-item-footer">
-                      <span>{item.title === "Doctor Doom: The Book of Doom Omnibus" ? "Private cloud parts · " + doomParts.length + " of 33 stored" : item.source}</span>
-                      <small>{item.title === "Doctor Doom: The Book of Doom Omnibus" ? "All 33 CBZ page segments are stored in private B2 and preserve EPUB spine order. Issue/story boundaries remain unverified; segment edges are not issue boundaries." : item.note}</small>
-                    </div>
-                  </article>
-                ))}
-              </div>
+                <div className="journey-item-footer">
+                  <span>Private cloud parts · {doomParts.length} of 33 visible</span>
+                  <small>Page/story boundary review remains separate from storage verification.</small>
+                </div>
+              </article>
             </div>
-          </section>
-        ))}
+          </div>
+        </section>
       </div>
 
-      <section className="journey-optional">
-        <div><CircleDashed size={19}/></div>
-        <div>
-          <div className="eyebrow">OPTIONAL · SEPARATE FROM THE MAIN STORY</div>
-          <h3>Marvel Super Heroes: Secret Wars (1984) #1–12</h3>
-          <p>The original event is recorded as present in a separate PDF. Its 340-page content audit remains outstanding, so it stays optional and outside the Hickman sequence.</p>
-        </div>
-        <span className="journey-status pending"><LockKeyhole size={13}/> NOT IMPORTED</span>
-      </section>
-
       <div className="journey-footnote">
-        <b>Roadmap and catalogue are separate.</b> Source availability is not the same as a verified issue split or a cloud reader copy. Family profiles, synchronized avatars, checkpoint locks and cross-device progress need the D1/profile milestone; this view does not pretend those features are active yet.
+        <b>More collections are temporarily hidden.</b> Secret Wars remains in private storage as a retained copy, but it is not listed or readable through the active archive. Only the Doom omnibus is exposed at this stage.
       </div>
     </div>
   );
