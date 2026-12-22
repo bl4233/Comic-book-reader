@@ -39,6 +39,7 @@ export default function ComicReader({ issue, onBack }) {
   const scrollRef = useRef(null);
   const activePointers = useRef(new Map());
   const gesture = useRef(null);
+  const pageMatRef = useRef(null);
   const lastTap = useRef(0);
   const [zoomLevel, setZoomLevel] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -120,10 +121,31 @@ export default function ComicReader({ issue, onBack }) {
   }
 
   function setZoomPreset(preset) {
-    const levels = { small: 0.78, fit: 1, actual: 1.35 };
+    // Keep the page's fitted CSS dimensions stable. Zoom is applied only
+    // through the transform, otherwise native image dimensions cause a jump.
+    const levels = { small: 0.78, fit: 1, actual: 1.5 };
     setZoom(preset);
     setZoomLevel(levels[preset] || 1);
     setPan({ x: 0, y: 0 });
+  }
+
+  function clampPan(x, y, scale = zoomLevel) {
+    const viewport = readerRef.current?.querySelector(".reader-page-viewport");
+    const pageMat = pageMatRef.current;
+    if (!viewport || !pageMat) return { x, y };
+
+    const style = window.getComputedStyle(viewport);
+    const availableWidth = Math.max(0,
+      viewport.clientWidth - parseFloat(style.paddingLeft || "0") - parseFloat(style.paddingRight || "0"));
+    const availableHeight = Math.max(0,
+      viewport.clientHeight - parseFloat(style.paddingTop || "0") - parseFloat(style.paddingBottom || "0"));
+    const maxX = Math.max(0, (pageMat.offsetWidth * scale - availableWidth) / 2);
+    const maxY = Math.max(0, (pageMat.offsetHeight * scale - availableHeight) / 2);
+
+    return {
+      x: Math.max(-maxX, Math.min(maxX, x)),
+      y: Math.max(-maxY, Math.min(maxY, y)),
+    };
   }
 
   useEffect(() => {
@@ -276,7 +298,11 @@ export default function ComicReader({ issue, onBack }) {
   function handlePointerDown(event) {
     if (!["paged", "double"].includes(mode) || event.button > 0 || event.target.closest(".reader-edge")) return;
     event.preventDefault();
-    event.currentTarget.setPointerCapture?.(event.pointerId);
+    try {
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+    } catch {
+      // Pointer capture is not implemented consistently in every iOS browser.
+    }
     activePointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
 
     if (activePointers.current.size >= 2) {
@@ -325,11 +351,11 @@ export default function ComicReader({ issue, onBack }) {
       const currentMidX = midpointX - bounds.left - bounds.width / 2;
       const currentMidY = midpointY - bounds.top - bounds.height / 2;
       setZoomLevel(nextZoom);
-      setZoom(nextZoom > 1.02 ? "actual" : "fit");
-      setPan({
+      const nextPan = {
         x: currentMidX - scaleRatio * (startMidX - gesture.current.startPan.x),
         y: currentMidY - scaleRatio * (startMidY - gesture.current.startPan.y),
-      });
+      };
+      setPan(clampPan(nextPan.x, nextPan.y, nextZoom));
       gesture.current.moved = true;
       return;
     }
@@ -339,10 +365,11 @@ export default function ComicReader({ issue, onBack }) {
       const deltaY = event.clientY - gesture.current.startY;
       if (Math.abs(deltaX) > 6 || Math.abs(deltaY) > 6) gesture.current.moved = true;
       if (gesture.current.type === "pan") {
-        setPan({
+        const nextPan = {
           x: gesture.current.startPan.x + deltaX,
           y: gesture.current.startPan.y + deltaY,
-        });
+        };
+        setPan(clampPan(nextPan.x, nextPan.y, zoomLevel));
       }
     }
   }
@@ -405,7 +432,14 @@ export default function ComicReader({ issue, onBack }) {
 
   function handlePointerCancel(event) {
     activePointers.current.delete(event.pointerId);
-    gesture.current = null;
+    const remaining = [...activePointers.current.values()][0];
+    gesture.current = remaining ? {
+      type: zoomLevel > 1.02 ? "pan" : "swipe",
+      startX: remaining.x,
+      startY: remaining.y,
+      startPan: pan,
+      moved: true,
+    } : null;
   }
 
   async function toggleFullscreen() {
@@ -535,6 +569,7 @@ export default function ComicReader({ issue, onBack }) {
             >
               <button className="reader-edge reader-edge-left" onClick={goPrevious} aria-label="Previous page" disabled={page === 0}><ChevronLeft size={26}/></button>
               <div
+                ref={pageMatRef}
                 className={"reader-page-mat" + (mode === "double" ? " reader-page-spread" : "")}
                 style={{
                   transform: "translate3d(" + pan.x + "px," + pan.y + "px,0) scale(" + zoomLevel + ")",
@@ -547,7 +582,7 @@ export default function ComicReader({ issue, onBack }) {
                 ).map((pageItem, index) => (
                   <img
                     key={pageItem.url}
-                    className={"comic-page " + (zoom === "fit" ? "fit-width" : zoom === "small" ? "small-page" : "actual-page")}
+                    className="comic-page fit-width"
                     src={pageItem.url}
                     alt={"Page " + (page + index + 1) + " of " + pages.length}
                     draggable="false"
