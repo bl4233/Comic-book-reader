@@ -515,8 +515,9 @@ Official references:
 ### Immediate next work
 
 1. Keep the active library limited to the 33 Doom omnibus page segments; retain Secret Wars objects privately but do not expose them.
-2. Add the D1 binding and run the family-profile migration after the Worker device reconnects.
-3. Implement six PIN-protected family profiles, admin profile management, profile-specific reading progress and session revocation.
-4. Verify profile isolation on desktop and iPhone before enabling family use.
+2. Add the D1 binding and apply migrations 0001 and 0002 after the Worker device reconnects.
+3. Finish the admin PIN setup flow, then assign distinct PINs to the seeded Blaze and Rayan profiles before activating them.
+4. Implement profile-specific reading progress and session revocation; add further profiles only when requested.
+5. Verify profile isolation on desktop and iPhone before enabling family use.
 
 The repository now contains the initial family-profile schema migration, but no production D1 database or binding has been created yet. The current deployed authentication is still the shared archive password until profile authentication is completed.
