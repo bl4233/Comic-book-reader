@@ -1,6 +1,6 @@
 # Doomsday Archive — data model and API contract
 
-This is the contract for the family-library backend. The initial D1 schema migration is now present at `worker/db/migrations/0001_family_profiles.sql`, but it is not applied: no production D1 database is bound yet. The live Worker still uses the shared archive password.
+This is the contract for the family-library backend. The initial D1 schema migration is at `worker/db/migrations/0001_family_profiles.sql`; `worker/db/migrations/0002_seed_blaze_rayan.sql` seeds the requested Blaze and Rayan records. Both are intentionally inactive and PIN-unconfigured until an administrator sets distinct PINs. Neither migration has been applied: no production D1 database is bound yet. The live Worker still uses the shared archive password.
 
 ## API conventions
 
@@ -160,6 +160,7 @@ family_profiles
   avatar_key
   pin_hash
   pin_salt
+  pin_configured (0 until an administrator sets a PIN)
   is_active
   auth_version
   created_at
